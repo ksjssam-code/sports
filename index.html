@@ -54,6 +54,14 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 8px;b
 .login .ball{width:120px;height:120px;margin:0 auto 18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ffd9c2 30%,var(--court) 75%);box-shadow:0 14px 30px #f26b1d44}
 .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .rank td:first-child{font-weight:800;width:56px}
+.guide h3{margin-top:4px}.guide ul,.guide ol{margin:6px 0 0;padding-left:20px}.guide li{margin:3px 0}
+.sched{display:grid;gap:10px}.sched .it{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start;border-left:4px solid var(--court);background:#fffaf6;border-radius:10px;padding:10px 12px}
+.sched .d{font-weight:800;font-size:18px;line-height:1.2}.sched .d small{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.court{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.court>div{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center;background:#f3fbf6}
+.court b{display:block;font-size:15px}.court .net{height:4px;background:var(--navy);margin:8px 10%;border-radius:2px}
+.dday{display:inline-block;background:var(--court);color:#fff;font-weight:800;border-radius:99px;padding:2px 10px;font-size:14px}
+.next{border-left:5px solid var(--court)}
+.linkbtn{background:none;border:0;color:var(--a);text-decoration:underline;min-height:auto;padding:6px}
 @media(max-width:600px){.big{font-size:24px}.side .cls{font-size:18px}.total{font-size:22px}}
 @media(prefers-reduced-motion:no-preference){.card{transition:box-shadow .2s}}
 </style>
@@ -128,13 +136,67 @@ function validate(students,R){
 const tags=s=>`<span class="tag ${s['성별']==='여'?'f':s['성별']==='남'?'m':'q'}">${s['성별']==='?'?'성별?':esc(s['성별'])}</span><span class="tag ${s['클럽']==='파워스포츠'?'p':'s'}">${s['클럽']==='파워스포츠'?'파워':'셔틀'}</span>`;
 const ruleText=R=>`조마다 출전 <b>${R['출전인원']}명</b> · 출전 여학생 <b>${R['여학생최소']}명 이상</b> · 출전 남학생 <b>${R['남학생최대']}명 이하</b> · 출전 파워스포츠 <b>${R['파워최대']}명 이하</b> · 나머지는 예비`;
 
+/* ---------- 대회 안내 ---------- */
+const SCHED=[
+  {d:'12월 8일(화)',t:'1라운드',it:['2학년 3교시(11:00~11:45) · 3학년 4교시','전반 15분: ①번 반 vs ②번 반 / 후반 15분: ③번 반 vs ④번 반','이긴 반은 결승, 진 반은 3·4위전으로']},
+  {d:'12월 22일(화)',t:'3·4위전 · 결승',it:['전반 15분: 3·4위전(8일에 진 두 반)','후반 15분: 결승(8일에 이긴 두 반)','경기 후 시상 · 소감 나누기']}
+];
+const MATCH_DAYS=[new Date('2026-12-08T11:00:00+09:00'),new Date('2026-12-22T11:00:00+09:00')];
+function dday(){const now=new Date(),n=MATCH_DAYS.find(d=>d.getTime()+3*3600e3>now.getTime());if(!n)return '';const k=Math.ceil((new Date(n.toDateString())-new Date(now.toDateString()))/864e5);return k<=0?'오늘 경기':'D-'+k}
+function guideHTML(R){
+  const r=R||{'출전인원':6,'여학생최소':1,'남학생최대':5,'파워최대':4};
+  return `<div class="guide">
+  <div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">대회 일정</h2>${dday()?`<span class="dday">${dday()}</span>`:''}</div>
+   <p class="muted" style="margin:4px 0 10px">장소: 체육관 · 배드민턴 코트 2면 · 반 대항 빅발리볼</p>
+   <div class="sched">${SCHED.map(x=>`<div class="it"><div class="d">${x.d}<small>${x.t}</small></div><ul>${x.it.map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('')}</div></div>
+  <div class="grid">
+  <div class="card"><h3>경기 방식</h3>
+   <div class="court"><div><b>1번 코트</b>A조 vs A조<div class="net"></div>6 : 6</div><div><b>2번 코트</b>B조 vs B조<div class="net"></div>6 : 6</div></div>
+   <ul><li>반을 <b>A조·B조</b>로 나눠 두 코트에서 <b>동시에</b> 경기해요.</li><li><b>15분 시간제</b> · 랠리에서 이긴 팀이 1점(랠리포인트).</li><li><b>A조 점수 + B조 점수</b>가 많은 반이 승리.</li><li>합계가 같으면 반별 4명(조별 2명)이 <b>서브 대결</b>.</li><li>두 반이 경기할 때 나머지 두 반은 쉬면서 응원하고, 반별 1명이 점수 기록을 도와요.</li></ul></div>
+  <div class="card"><h3>경기 규칙</h3><ol>
+   <li>서브는 <b>언더핸드</b>만. 넘기기 어려우면 숏 서비스 라인 앞까지 나와서 서브해도 돼요.</li>
+   <li>우리 편끼리 <b>4번 이내</b>에 넘겨요.</li>
+   <li>넘기기 전에 <b>우리 편 2명 이상</b>이 공을 만져야 해요(서브 리시브 포함).</li>
+   <li>같은 학생이 <b>연속으로 두 번</b> 칠 수 없어요.</li>
+   <li>네트 위에서 내리치는 <b>강타(스파이크) 금지</b> → 상대 1점.</li>
+   <li>공이 바닥에 닿거나, 라인 밖 50cm를 넘거나, 손으로 네트를 건드리면 상대 1점.</li>
+   <li>서브권을 얻으면 <b>시계 방향으로 한 칸</b> 로테이션. 예비 선수는 서브할 때 돌아가며 들어가요.</li>
+   <li>셔틀콕 학생이나 여학생이 넘긴 공으로 득점하면 <b>1점 추가</b>.</li></ol></div>
+  <div class="card"><h3>조 편성 규정</h3><ul>
+   <li>반 학생 전원을 A조·B조에 나눠요. 두 조 인원 차이는 1명 이하.</li>
+   <li>조마다 출전 <b>${esc(r['출전인원'])}명</b>, 나머지는 예비.</li>
+   <li>조마다 출전 여학생 <b>${esc(r['여학생최소'])}명 이상</b>, 출전 남학생 <b>${esc(r['남학생최대'])}명 이하</b>.</li>
+   <li>조마다 출전 파워스포츠 학생 <b>${esc(r['파워최대'])}명 이하</b> → 파워·셔틀 학생을 고르게 섞어요.</li>
+   <li>조 인원이 5명인 반과 경기할 때는 상대도 5명만 들어가 5:5로 해요.</li>
+   <li>반 대표가 <b>12월 8일 경기 전까지</b> 앱에서 제출하고, 선생님이 마감하면 확정돼요.</li></ul>
+   ${R?'':'<p class="muted">숫자는 기본값이에요. 학년별 기준은 로그인 후 볼 수 있어요.</p>'}</div>
+  <div class="card"><h3>안전 수칙</h3><ul>
+   <li>공을 받으러 갈 때 <b>"내 공!"</b> 외치기 — 외친 사람만 받아요.</li>
+   <li>네트를 잡거나 매달리지 않기, 지주 주변으로 뛰어들지 않기.</li>
+   <li>공이 옆 코트로 넘어가면 호루라기에 맞춰 <b>즉시 멈추고</b> 선생님이 가져와요.</li>
+   <li>쉬는 반은 휴식·응원 구역에서만 대기.</li>
+   <li>실내화 착용, 손목·손가락 준비운동 필수.</li></ul></div>
+  <div class="card"><h3>시상</h3><ul>
+   <li><b>우승반 · 준우승반</b> (학년별)</li>
+   <li><b>페어플레이상</b> — 경기 전후 인사, 상대 반 응원, 장비 정리를 가장 잘한 반</li>
+   <li><b>베스트 도우미상</b> — 같은 반 셔틀콕 친구를 잘 도와준 파워스포츠 학생</li></ul></div>
+  <div class="card"><h3>반 대표가 할 일</h3><ol>
+   <li>접속코드로 들어가 <b>우리 반 조 편성</b>에서 A조·B조, 출전·예비를 정해요.</li>
+   <li>규칙 확인 메시지가 모두 초록색이 되면 이름을 쓰고 <b>제출</b>.</li>
+   <li>마감 전까지는 고쳐서 다시 낼 수 있어요.</li>
+   <li>경기 날 우리 반 조와 로테이션 순서를 친구들에게 알려 줘요.</li></ol></div>
+  </div></div>`;
+}
+function guideView(){$('#pane').innerHTML=guideHTML(D.rules[D.role==='teacher'?grade:D.g])}
+
 /* ---------- 로그인 ---------- */
 function loginView(err){
   $('#who').textContent='';$('#out').hidden=true;
   app.innerHTML=`<div class="login"><div class="ball"></div><h2>접속코드를 입력하세요</h2><p class="muted">반 대표 학생은 선생님께 받은 4자리 코드, 선생님은 교사 코드를 넣어요.</p>
   <form id="lf" class="flex" style="justify-content:center"><input id="lc" inputmode="numeric" autocomplete="off" placeholder="접속코드" style="width:160px;text-align:center"><button class="pri">들어가기</button></form>
-  <p class="muted" id="le" style="color:var(--bad)">${esc(err||'')}</p></div>`;
+  <p class="muted" id="le" style="color:var(--bad)">${esc(err||'')}</p><button class="linkbtn" id="pg">코드 없이 대회 안내 보기</button></div><div id="pub"></div>`;
   $('#lf').addEventListener('submit',e=>{e.preventDefault();enter($('#lc').value.trim())});
+  $('#pg').addEventListener('click',()=>{$('#pub').innerHTML=guideHTML(null);$('#pub').scrollIntoView({behavior:'smooth'})});
 }
 async function enter(c){
   if(!c)return;app.innerHTML='<div class="login"><div class="ball"></div><p class="muted">확인하는 중…</p></div>';
@@ -150,23 +212,32 @@ function initAssign(){assign={};if(D.role==='rep')(D.team||[]).forEach(r=>assign
 function render(){
   $('#out').hidden=false;
   $('#who').textContent=D.role==='teacher'?'선생님':`${D.g}학년 ${D.c}반 대표`;
-  const T=D.role==='teacher'?[['status','조 편성 현황'],['bracket','대진·결과'],['setting','규칙·접속코드']]:[['team','우리 반 조 편성'],['roster','반별 전체 명단'],['bracket','대진·결과']];
+  const T=D.role==='teacher'?[['status','조 편성 현황'],['bracket','대진·결과'],['guide','대회 안내'],['setting','규칙·접속코드']]:[['team','우리 반 조 편성'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']];
   let h=`<div class="tabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}`;
   if(D.role==='teacher')h+=`<span style="flex:1"></span><div class="seg">${[2,3].map(g=>`<button data-grade="${g}" class="${grade===g?'on A':''}">${g}학년</button>`).join('')}</div><button id="rf">새로고침</button>`;
   h+='</div><div id="pane"></div>';app.innerHTML=h;
   app.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
   app.querySelectorAll('[data-grade]').forEach(b=>b.addEventListener('click',()=>{grade=Number(b.dataset.grade);render()}));
   const rf=$('#rf');if(rf)rf.addEventListener('click',refresh);
-  ({team:teamView,roster:rosterView,bracket:bracketView,status:statusView,setting:settingView})[tab]();
-  clearInterval(timer);if(D.role==='teacher'&&tab!=='setting')timer=setInterval(()=>{if(!busy&&!document.querySelector('#pane input:focus'))refresh(true)},30000);
+  ({team:teamView,roster:rosterView,bracket:bracketView,status:statusView,setting:settingView,guide:guideView})[tab]();
+  clearInterval(timer);if(D.role==='teacher'&&tab!=='setting'&&tab!=='guide')timer=setInterval(()=>{if(!busy&&!document.querySelector('#pane input:focus'))refresh(true)},30000);
 }
 async function refresh(silent){try{D=await call('getData',code);if(D.role==='rep')initAssign();render();if(silent!==true)toast('새로 불러왔어요')}catch(e){if(silent!==true)toast(e.message||String(e),true)}}
 
 /* 대표: 우리 반 조 편성 */
+function myMatches(){
+  const {o,P,get}=bracket(D.g);const c=D.c;
+  if(!o)return `<div class="card next"><h3>우리 반 경기 일정</h3><p class="muted" style="margin:0">12월 8일 1라운드 · 대진 추첨 후 상대 반과 전·후반이 정해져요. ${dday()?`<span class="dday">${dday()}</span>`:''}</p></div>`;
+  const rows=['R1-1','R1-2','P34','F'].filter(id=>P[id]&&P[id].includes(c)).map(id=>{const m=get(id)||{},w=winner(m),opp=P[id][0]===c?P[id][1]:P[id][0];
+    return `<li><b>${MLABEL[id]}</b> — vs ${opp}반${w?(w===c?' · <b style="color:var(--court)">승리</b>':' · 패배'):''}</li>`}).join('');
+  const r1=['R1-1','R1-2'].find(id=>P[id].includes(c)),m1=get(r1),w1=m1&&winner(m1);
+  const next=!P.F?`<li class="muted">12월 22일: ${w1?(w1===c?'결승 진출!':'3·4위전'):'8일 결과에 따라 결승 또는 3·4위전'}</li>`:'';
+  return `<div class="card next"><div class="flex" style="justify-content:space-between"><h3 style="margin:0">우리 반 경기 일정</h3>${dday()?`<span class="dday">${dday()}</span>`:''}</div><ul style="margin:8px 0 0;padding-left:20px">${rows}${next}</ul></div>`;
+}
 function teamView(){
   const R=D.rules[D.g],S=D.roster.filter(r=>Number(r['반'])===D.c);
   const saved=(D.team||[])[0];const {errs,info}=validate(S,R);
-  let h=`<div class="card"><h2>${D.g}학년 ${D.c}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
+  let h=myMatches()+`<div class="card"><h2>${D.g}학년 ${D.c}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
   <p style="margin:8px 0 0">${D.locked?'<span class="badge lock">선생님이 마감했어요</span>':saved?`<span class="badge done">제출됨 · ${esc(saved['제출시각'])} · ${esc(saved['대표'])}</span>`:'<span class="badge none">아직 제출 안 함</span>'}</p></div>
   <div class="grid">${['A','B'].map(t=>{const x=info[t];return `<div class="card team ${t}"><h3>${t}조</h3><div class="big">${x.st.length}<span class="muted" style="font-size:16px"> / ${x.need}명 출전</span></div>
    <div class="stat"><span>출전 여 ${x.f} · 남 ${x.m}</span><span>파워 ${x.p} · 셔틀 ${x.st.length-x.p}</span><span>예비 ${x.all.length-x.st.length}</span></div>
@@ -197,7 +268,8 @@ function rosterView(){
 /* 교사: 조 편성 현황 */
 function statusView(){
   const g=grade,R=D.rules[g];
-  $('#pane').innerHTML=`<p class="muted">${g}학년 규칙: ${ruleText(R)} · 30초마다 자동으로 새로고침돼요.</p><div class="grid">${[1,2,3,4].map(c=>{
+  const done=[1,2,3,4].filter(c=>D.team.some(r=>Number(r['학년'])===g&&Number(r['반'])===c)).length,locked=(D.classes||[]).filter(x=>x.g===g&&x.locked).length;
+  $('#pane').innerHTML=`<div class="card flex" style="justify-content:space-between"><div><b>${g}학년 제출 ${done}/4반 · 마감 ${locked}/4반</b><div class="muted">규칙: ${ruleText(R)} · 30초마다 자동 새로고침</div></div><button id="cp">제출 명단 복사</button></div><div class="grid">${[1,2,3,4].map(c=>{
     const S=D.roster.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c),rows=D.team.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c);
     const cl=(D.classes||[]).find(x=>x.g===g&&x.c===c)||{};assign={};rows.forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']});
     const {errs,info}=validate(S,R);const sub=rows[0];
@@ -206,6 +278,11 @@ function statusView(){
      ${sub?`<p class="muted" style="margin:4px 0 8px">${esc(sub['대표'])} · ${esc(sub['제출시각'])}</p>${list('A')}${list('B')}${errs.length?`<ul class="errs">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="okmsg">규칙 확인 완료</p>'}`:'<p class="muted">대표 학생이 아직 제출하지 않았어요.</p>'}
      <button style="margin-top:8px" data-lock="${c}" data-v="${cl.locked?0:1}">${cl.locked?'마감 풀기':'마감하기'}</button></div>`}).join('')}</div>`;
   assign={};
+  $('#cp').addEventListener('click',async()=>{
+    const out=[`[${g}학년 반 대항 빅발리볼 조 편성]`];
+    [1,2,3,4].forEach(c=>{const rows=D.team.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c);out.push('');out.push(`${c}반`+(rows[0]?` (대표 ${rows[0]['대표']})`:' - 미제출'));
+      ['A','B'].forEach(t=>{const tr=rows.filter(r=>r['조']===t);if(!tr.length)return;out.push(` ${t}조 출전: `+tr.filter(r=>r['역할']==='출전').map(r=>r['이름']).join(', '));const rs=tr.filter(r=>r['역할']==='예비');if(rs.length)out.push(` ${t}조 예비: `+rs.map(r=>r['이름']).join(', '))})});
+    try{await navigator.clipboard.writeText(out.join('\n'));toast('복사했어요. 메신저에 붙여넣으세요')}catch(e){toast('복사하지 못했어요',true)}});
   $('#pane').querySelectorAll('[data-lock]').forEach(b=>b.addEventListener('click',()=>act('setLock',grade,Number(b.dataset.lock),b.dataset.v==='1')));
 }
 
