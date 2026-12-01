@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반 대항 빅발리볼</title>
+<script src="config.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--court:#f26b1d;--navy:#14213d;--bg:#f6f4f0;--card:#fff;--line:#e2ddd5;--ink:#1b1b1b;--muted:#6b665e;--ok:#1d8a4e;--bad:#c62e2e;--a:#2563c9;--b:#d9480f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Noto Sans KR',system-ui,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px max(4vw,14px);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;font-weight:800;flex:1}
+header .who{font-size:14px;opacity:.85}
+header button{background:transparent;color:#fff;border:1px solid #ffffff66}
+main{max-width:1100px;margin:0 auto;padding:16px max(4vw,14px) 60px}
+button{font:inherit;font-size:15px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;min-height:42px;cursor:pointer}
+button.pri{background:var(--court);border-color:var(--court);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f26b1d88;outline-offset:2px}
+input,select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:42px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 16px}
+.tabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:20px;margin:0 0 10px}h3{font-size:16px;margin:0 0 8px}
+.muted{color:var(--muted);font-size:14px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row:last-child{border-bottom:0}
+.nm{flex:1 1 120px;font-weight:600}
+.tag{font-size:12px;padding:2px 7px;border-radius:99px;background:#eee;white-space:nowrap}
+.tag.f{background:#fde2ec;color:#9b1647}.tag.m{background:#e3ecfb;color:#1f4a8f}.tag.p{background:#fff0e4;color:#a2400a}.tag.s{background:#e6f5ec;color:#16653a}.tag.q{background:#fff4c2}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:48px}
+.seg button.on.A{background:var(--a);color:#fff}.seg button.on.B{background:var(--b);color:#fff}
+.role.on{background:var(--navy);color:#fff}.role.res{background:#eee;color:var(--muted)}
+.team{border-top:5px solid var(--a)}.team.B{border-top-color:var(--b)}
+.big{font-size:30px;font-weight:800;line-height:1.1}
+.stat{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 10px;font-size:14px}
+.errs{margin:8px 0 0;padding-left:20px;color:var(--bad);font-size:14px}.okmsg{color:var(--ok);font-weight:600;font-size:14px}
+.badge{font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px}.badge.done{background:#e6f5ec;color:var(--ok)}.badge.none{background:#f1eee9;color:var(--muted)}.badge.lock{background:var(--navy);color:#fff}
+.names{font-size:14px;margin:2px 0}
+.match{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+.side{text-align:center}.side .cls{font-size:22px;font-weight:800}.side.win .cls{color:var(--court)}
+.score{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.score input{width:58px;text-align:center}
+.total{font-size:28px;font-weight:800}
+.vs{font-weight:800;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}th{background:#faf8f5}
+.msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;max-width:90vw;white-space:pre-line;z-index:9}
+.msg.err{background:var(--bad)}
+.login{max-width:420px;margin:8vh auto;text-align:center}
+.login .ball{width:120px;height:120px;margin:0 auto 18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ffd9c2 30%,var(--court) 75%);box-shadow:0 14px 30px #f26b1d44}
+.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rank td:first-child{font-weight:800;width:56px}
+@media(max-width:600px){.big{font-size:24px}.side .cls{font-size:18px}.total{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.card{transition:box-shadow .2s}}
+</style>
+</head>
+<body>
+<header><h1>반 대항 빅발리볼</h1><span class="who" id="who"></span><button id="out" hidden>나가기</button></header>
+<main id="app"><div class="login"><div class="ball"></div><p class="muted">불러오는 중…</p></div></main>
+<div id="msg" class="msg" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=$('#app');
+let code='',D=null,tab='',grade=2,assign={},busy=false,timer=null;
+const MLABEL={'R1-1':'12월 8일 전반 · 1라운드','R1-2':'12월 8일 후반 · 1라운드','P34':'12월 22일 전반 · 3·4위전','F':'12월 22일 후반 · 결승'};
+const MPOS={'R1-1':['①','②'],'R1-2':['③','④']};
+
+function toast(t,err){const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=false;clearTimeout(m._t);m._t=setTimeout(()=>m.hidden=true,err?6000:2500)}
+async function call(fn,...args){
+  if(!window.API_URL)throw new Error('config.js에 구글 Apps Script 웹앱 주소(API_URL)를 넣어 주세요.');
+  let r;
+  try{r=await fetch(window.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args}),redirect:'follow'})}
+  catch(e){throw new Error('서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.')}
+  let j;try{j=await r.json()}catch(e){throw new Error('서버 응답을 읽지 못했어요. 웹앱 배포 설정(액세스: 모든 사용자)을 확인해 주세요.')}
+  if(!j.ok)throw new Error(j.error||'오류가 났어요.');
+  return j.data;
+}
+async function act(fn,...args){
+  if(busy)return;busy=true;
+  try{D=await call(fn,code,...args);render();toast('저장했어요')}
+  catch(e){toast((e&&e.message)||String(e),true)}
+  finally{busy=false}
+}
+function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
+
+/* ---------- 공통 계산 ---------- */
+const num=x=>x===''||x==null?null:Number(x);
+function winner(m){
+  const v=['반1_A','반1_B','반2_A','반2_B'].map(k=>num(m[k]));if(v.some(x=>x==null))return null;
+  const t1=v[0]+v[1],t2=v[2]+v[3];if(t1!==t2)return t1>t2?Number(m['반1']):Number(m['반2']);
+  const s1=num(m['반1_서브']),s2=num(m['반2_서브']);if(s1==null||s2==null||s1===s2)return null;
+  return s1>s2?Number(m['반1']):Number(m['반2']);
+}
+function bracket(g){
+  const d=(D.draw||[]).find(r=>Number(r['학년'])===g);const o=d?['①','②','③','④'].map(k=>Number(d[k])):null;
+  const get=id=>(D.match||[]).find(r=>Number(r['학년'])===g&&r['경기']===id);
+  const P={};if(o){P['R1-1']=[o[0],o[1]];P['R1-2']=[o[2],o[3]]}
+  const m1=get('R1-1'),m2=get('R1-2'),w1=m1&&winner(m1),w2=m2&&winner(m2);
+  if(o&&w1&&w2){P['P34']=[w1===o[0]?o[1]:o[0],w2===o[2]?o[3]:o[2]];P['F']=[w1,w2]}
+  return{o,P,get};
+}
+function validate(students,R){
+  const errs=[];const miss=students.filter(s=>!assign[s['번호']]||!assign[s['번호']].team);
+  if(miss.length)errs.push('조를 정하지 않은 학생: '+miss.map(s=>s['이름']).join(', '));
+  const girls=students.filter(s=>s['성별']==='여').length,minF=Math.min(R['여학생최소'],Math.floor(girls/2));
+  const T={A:[],B:[]};students.forEach(s=>{const x=assign[s['번호']];if(x&&T[x.team])T[x.team].push({s,role:x.role})});
+  if(Math.abs(T.A.length-T.B.length)>1)errs.push('A조와 B조 인원 차이는 1명 이하여야 해요.');
+  const info={};
+  ['A','B'].forEach(t=>{
+    const st=T[t].filter(x=>x.role==='출전'),need=Math.min(R['출전인원'],T[t].length);
+    const f=st.filter(x=>x.s['성별']==='여').length,m=st.filter(x=>x.s['성별']==='남').length,p=st.filter(x=>x.s['클럽']==='파워스포츠').length;
+    const tf=T[t].filter(x=>x.s['성별']!=='남').length,maxM=Math.max(R['남학생최대'],need-tf);
+    info[t]={all:T[t],st,need,f,m,p,maxM,minF};
+    if(st.length!==need)errs.push(t+'조 출전 선수는 '+need+'명이어야 해요 (지금 '+st.length+'명).');
+    if(f<minF)errs.push(t+'조 출전 여학생이 '+minF+'명 이상이어야 해요 (지금 '+f+'명).');
+    if(m>maxM)errs.push(t+'조 출전 남학생은 '+maxM+'명 이하여야 해요 (지금 '+m+'명).');
+    if(p>R['파워최대'])errs.push(t+'조 출전 파워스포츠 학생은 '+R['파워최대']+'명 이하여야 해요 (지금 '+p+'명).');
+  });
+  return{errs,info};
+}
+const tags=s=>`<span class="tag ${s['성별']==='여'?'f':s['성별']==='남'?'m':'q'}">${s['성별']==='?'?'성별?':esc(s['성별'])}</span><span class="tag ${s['클럽']==='파워스포츠'?'p':'s'}">${s['클럽']==='파워스포츠'?'파워':'셔틀'}</span>`;
+const ruleText=R=>`조마다 출전 <b>${R['출전인원']}명</b> · 출전 여학생 <b>${R['여학생최소']}명 이상</b> · 출전 남학생 <b>${R['남학생최대']}명 이하</b> · 출전 파워스포츠 <b>${R['파워최대']}명 이하</b> · 나머지는 예비`;
+
+/* ---------- 로그인 ---------- */
+function loginView(err){
+  $('#who').textContent='';$('#out').hidden=true;
+  app.innerHTML=`<div class="login"><div class="ball"></div><h2>접속코드를 입력하세요</h2><p class="muted">반 대표 학생은 선생님께 받은 4자리 코드, 선생님은 교사 코드를 넣어요.</p>
+  <form id="lf" class="flex" style="justify-content:center"><input id="lc" inputmode="numeric" autocomplete="off" placeholder="접속코드" style="width:160px;text-align:center"><button class="pri">들어가기</button></form>
+  <p class="muted" id="le" style="color:var(--bad)">${esc(err||'')}</p></div>`;
+  $('#lf').addEventListener('submit',e=>{e.preventDefault();enter($('#lc').value.trim())});
+}
+async function enter(c){
+  if(!c)return;app.innerHTML='<div class="login"><div class="ball"></div><p class="muted">확인하는 중…</p></div>';
+  try{D=await call('getData',c);code=c;store('bv_code',c);
+    tab=D.role==='teacher'?'status':'team';grade=D.role==='teacher'?2:D.g;initAssign();render()}
+  catch(e){store('bv_code',null);loginView((e&&e.message)||String(e))}
+}
+$('#out').addEventListener('click',()=>{store('bv_code',null);code='';D=null;clearInterval(timer);loginView()});
+
+function initAssign(){assign={};if(D.role==='rep')(D.team||[]).forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']})}
+
+/* ---------- 화면 ---------- */
+function render(){
+  $('#out').hidden=false;
+  $('#who').textContent=D.role==='teacher'?'선생님':`${D.g}학년 ${D.c}반 대표`;
+  const T=D.role==='teacher'?[['status','조 편성 현황'],['bracket','대진·결과'],['setting','규칙·접속코드']]:[['team','우리 반 조 편성'],['roster','반별 전체 명단'],['bracket','대진·결과']];
+  let h=`<div class="tabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}`;
+  if(D.role==='teacher')h+=`<span style="flex:1"></span><div class="seg">${[2,3].map(g=>`<button data-grade="${g}" class="${grade===g?'on A':''}">${g}학년</button>`).join('')}</div><button id="rf">새로고침</button>`;
+  h+='</div><div id="pane"></div>';app.innerHTML=h;
+  app.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
+  app.querySelectorAll('[data-grade]').forEach(b=>b.addEventListener('click',()=>{grade=Number(b.dataset.grade);render()}));
+  const rf=$('#rf');if(rf)rf.addEventListener('click',refresh);
+  ({team:teamView,roster:rosterView,bracket:bracketView,status:statusView,setting:settingView})[tab]();
+  clearInterval(timer);if(D.role==='teacher'&&tab!=='setting')timer=setInterval(()=>{if(!busy&&!document.querySelector('#pane input:focus'))refresh(true)},30000);
+}
+async function refresh(silent){try{D=await call('getData',code);if(D.role==='rep')initAssign();render();if(silent!==true)toast('새로 불러왔어요')}catch(e){if(silent!==true)toast(e.message||String(e),true)}}
+
+/* 대표: 우리 반 조 편성 */
+function teamView(){
+  const R=D.rules[D.g],S=D.roster.filter(r=>Number(r['반'])===D.c);
+  const saved=(D.team||[])[0];const {errs,info}=validate(S,R);
+  let h=`<div class="card"><h2>${D.g}학년 ${D.c}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
+  <p style="margin:8px 0 0">${D.locked?'<span class="badge lock">선생님이 마감했어요</span>':saved?`<span class="badge done">제출됨 · ${esc(saved['제출시각'])} · ${esc(saved['대표'])}</span>`:'<span class="badge none">아직 제출 안 함</span>'}</p></div>
+  <div class="grid">${['A','B'].map(t=>{const x=info[t];return `<div class="card team ${t}"><h3>${t}조</h3><div class="big">${x.st.length}<span class="muted" style="font-size:16px"> / ${x.need}명 출전</span></div>
+   <div class="stat"><span>출전 여 ${x.f} · 남 ${x.m}</span><span>파워 ${x.p} · 셔틀 ${x.st.length-x.p}</span><span>예비 ${x.all.length-x.st.length}</span></div>
+   <div class="names"><b>출전</b> ${x.st.map(y=>esc(y.s['이름'])).join(', ')||'-'}</div><div class="names muted"><b>예비</b> ${x.all.filter(y=>y.role==='예비').map(y=>esc(y.s['이름'])).join(', ')||'-'}</div></div>`}).join('')}</div>
+  <div class="card"><h3>반 학생 ${S.length}명 — 조와 출전/예비를 정하세요</h3>
+  ${S.map(s=>{const a=assign[s['번호']]||{};return `<div class="row"><span class="muted" style="width:26px">${esc(s['번호'])}</span><span class="nm">${esc(s['이름'])}</span>${tags(s)}
+   <span class="seg">${['A','B'].map(t=>`<button data-n="${esc(s['번호'])}" data-t="${t}" class="${a.team===t?'on '+t:''}" ${D.locked?'disabled':''}>${t}조</button>`).join('')}</span>
+   <button class="role ${a.role==='예비'?'res':'on'}" data-r="${esc(s['번호'])}" ${!a.team||D.locked?'disabled':''}>${a.team?(a.role==='예비'?'예비':'출전'):'출전/예비'}</button></div>`}).join('')}</div>
+  <div class="card">${errs.length?`<ul class="errs">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="okmsg">규칙을 모두 지켰어요. 제출할 수 있어요.</p>'}
+   <div class="flex" style="margin-top:12px"><input id="rep" placeholder="대표 이름" maxlength="20" value="${esc(load('bv_rep')||'')}" ${D.locked?'disabled':''}><button class="pri" id="sub" ${errs.length||D.locked?'disabled':''}>선생님께 제출</button></div>
+   <p class="muted">제출한 뒤에도 마감 전까지는 고쳐서 다시 낼 수 있어요. 다른 반에는 우리 반 조 편성이 보이지 않아요.</p></div>`;
+  $('#pane').innerHTML=h;
+  $('#pane').querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{const n=b.dataset.n,t=b.dataset.t;
+    const cur=Object.values(assign).filter(x=>x.team===t&&x.role==='출전').length;
+    const was=assign[n];assign[n]={team:t,role:was&&was.team===t?was.role:(cur<R['출전인원']?'출전':'예비')};teamView()}));
+  $('#pane').querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{const a=assign[b.dataset.r];if(a){a.role=a.role==='예비'?'출전':'예비';teamView()}}));
+  const sb=$('#sub');if(sb)sb.addEventListener('click',()=>{const nm=$('#rep').value.trim();if(!nm){toast('대표 이름을 적어 주세요',true);return}store('bv_rep',nm);
+    act('saveTeam',nm,S.map(s=>({n:s['번호'],team:(assign[s['번호']]||{}).team||'',role:(assign[s['번호']]||{}).role||'출전'}))).then(initAssign)});
+}
+
+/* 대표: 반별 전체 명단 (조 편성은 비공개) */
+function rosterView(){
+  const g=D.g;$('#pane').innerHTML=`<p class="muted">${g}학년 반별 참가 명단이에요. 어느 반이 누구를 A조·B조에 넣었는지는 보이지 않아요.</p><div class="grid">${[1,2,3,4].map(c=>{const S=D.roster.filter(r=>Number(r['반'])===c);
+    const f=S.filter(s=>s['성별']==='여').length,m=S.filter(s=>s['성별']==='남').length;
+    return `<div class="card"><h3>${c}반 · ${S.length}명</h3><p class="muted" style="margin:0 0 6px">남 ${m} · 여 ${f}</p>${S.map(s=>`<div class="row"><span class="muted" style="width:26px">${esc(s['번호'])}</span><span class="nm">${esc(s['이름'])}</span>${tags(s)}</div>`).join('')}</div>`}).join('')}</div>`;
+}
+
+/* 교사: 조 편성 현황 */
+function statusView(){
+  const g=grade,R=D.rules[g];
+  $('#pane').innerHTML=`<p class="muted">${g}학년 규칙: ${ruleText(R)} · 30초마다 자동으로 새로고침돼요.</p><div class="grid">${[1,2,3,4].map(c=>{
+    const S=D.roster.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c),rows=D.team.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c);
+    const cl=(D.classes||[]).find(x=>x.g===g&&x.c===c)||{};assign={};rows.forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']});
+    const {errs,info}=validate(S,R);const sub=rows[0];
+    const list=t=>{const x=info[t];return `<div class="names"><b style="color:var(--${t.toLowerCase()})">${t}조 출전 ${x.st.length}</b> (여 ${x.f}·남 ${x.m}·파워 ${x.p}) ${x.st.map(y=>esc(y.s['이름'])).join(', ')||'-'}</div><div class="names muted">예비: ${x.all.filter(y=>y.role==='예비').map(y=>esc(y.s['이름'])).join(', ')||'-'}</div>`};
+    return `<div class="card"><div class="flex" style="justify-content:space-between"><h3 style="margin:0">${c}반 · ${S.length}명</h3>${cl.locked?'<span class="badge lock">마감</span>':sub?'<span class="badge done">제출</span>':'<span class="badge none">미제출</span>'}</div>
+     ${sub?`<p class="muted" style="margin:4px 0 8px">${esc(sub['대표'])} · ${esc(sub['제출시각'])}</p>${list('A')}${list('B')}${errs.length?`<ul class="errs">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="okmsg">규칙 확인 완료</p>'}`:'<p class="muted">대표 학생이 아직 제출하지 않았어요.</p>'}
+     <button style="margin-top:8px" data-lock="${c}" data-v="${cl.locked?0:1}">${cl.locked?'마감 풀기':'마감하기'}</button></div>`}).join('')}</div>`;
+  assign={};
+  $('#pane').querySelectorAll('[data-lock]').forEach(b=>b.addEventListener('click',()=>act('setLock',grade,Number(b.dataset.lock),b.dataset.v==='1')));
+}
+
+/* 대진·결과 */
+function bracketView(){
+  const g=D.role==='teacher'?grade:D.g,T=D.role==='teacher',{o,P,get}=bracket(g);
+  let h='';
+  if(T)h+=`<div class="card"><h3>${g}학년 대진 추첨</h3><p class="muted" style="margin:0 0 8px">반 대표가 뽑은 번호대로 넣거나, 무작위 추첨을 누르세요. 1라운드는 ①vs②, ③vs④예요.</p>
+    <div class="flex">${['①','②','③','④'].map((k,i)=>`<label class="flex">${k}<select data-d="${i}">${[1,2,3,4].map(c=>`<option value="${c}" ${(o?o[i]:i+1)===c?'selected':''}>${c}반</option>`).join('')}</select></label>`).join('')}
+    <button id="rnd">무작위 추첨</button><button class="pri" id="sd">대진 저장</button></div></div>`;
+  else if(!o)h+=`<div class="card"><p class="muted">아직 대진이 정해지지 않았어요.</p></div>`;
+  if(o)h+=`<div class="card"><h3>${g}학년 추첨 결과</h3><div class="flex">${['①','②','③','④'].map((k,i)=>`<span class="badge none" style="font-size:15px">${k} ${o[i]}반</span>`).join('')}</div></div>`;
+  h+=`<div class="grid">${['R1-1','R1-2','P34','F'].map(id=>{const p=P[id],m=get(id)||{},w=p?winner(m):null;
+    if(!p)return `<div class="card"><h3>${MLABEL[id]}</h3><p class="muted">${id[0]==='R'?'대진 추첨 후 정해져요.':'12월 8일 두 경기 결과가 나오면 자동으로 정해져요.'}</p></div>`;
+    const t1=num(m['반1_A'])!=null&&num(m['반1_B'])!=null?num(m['반1_A'])+num(m['반1_B']):'',t2=num(m['반2_A'])!=null&&num(m['반2_B'])!=null?num(m['반2_A'])+num(m['반2_B']):'';
+    const tie=t1!==''&&t1===t2;const v=k=>esc(m[k]==null?'':m[k]);
+    const side=(i,c)=>`<div class="side ${w===c?'win':''}"><div class="cls">${MPOS[id]?MPOS[id][i]+' ':''}${c}반</div>
+      ${T?`<div class="score">A<input inputmode="numeric" data-k="${i?'a2':'a1'}" value="${v(i?'반2_A':'반1_A')}">B<input inputmode="numeric" data-k="${i?'b2':'b1'}" value="${v(i?'반2_B':'반1_B')}"></div>`:`<div class="score">A ${v(i?'반2_A':'반1_A')||'-'} · B ${v(i?'반2_B':'반1_B')||'-'}</div>`}
+      <div class="total">${i?t2:t1}</div>${tie||num(m[i?'반2_서브':'반1_서브'])!=null?(T?`<div class="score">서브 대결<input inputmode="numeric" data-k="${i?'s2':'s1'}" value="${v(i?'반2_서브':'반1_서브')}"></div>`:`<div class="score">서브 대결 ${v(i?'반2_서브':'반1_서브')}</div>`):''}</div>`;
+    return `<div class="card" data-m="${id}"><h3>${MLABEL[id]}</h3><div class="match">${side(0,p[0])}<span class="vs">VS</span>${side(1,p[1])}</div>
+      <p class="muted" style="text-align:center;margin:8px 0 0">${w?`<b style="color:var(--court)">${w}반 승리</b>`:tie?'동점 — 서브 대결 점수를 넣어 주세요':m['입력시각']?'결과 입력 중':'경기 전'}${m['입력시각']?' · '+esc(m['입력시각']):''}</p>
+      ${T?`<div class="flex" style="justify-content:center;margin-top:8px"><button class="pri" data-save="${id}">점수 저장</button>${m['입력시각']?`<button data-clr="${id}">지우기</button>`:''}</div>`:''}</div>`}).join('')}</div>`;
+  const fm=get('F'),pm=get('P34'),fw=fm&&winner(fm),pw=pm&&winner(pm);
+  if(fw&&pw){const fl=P.F[0]===fw?P.F[1]:P.F[0],pl=P.P34[0]===pw?P.P34[1]:P.P34[0];
+    h+=`<div class="card"><h3>${g}학년 최종 순위</h3><table class="rank"><tr><th>순위</th><th>반</th></tr>${[[1,fw],[2,fl],[3,pw],[4,pl]].map(([r,c])=>`<tr><td>${r}위</td><td>${c}반</td></tr>`).join('')}</table></div>`}
+  h+=`<p class="muted">A조 점수 + B조 점수가 반 점수예요. 합계가 같으면 서브 대결 점수로 승패를 정해요.</p>`;
+  $('#pane').innerHTML=h;
+  if(!T)return;
+  const rnd=$('#rnd');if(rnd)rnd.addEventListener('click',()=>{const a=[1,2,3,4];for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}document.querySelectorAll('[data-d]').forEach((s,i)=>s.value=a[i])});
+  const sd=$('#sd');if(sd)sd.addEventListener('click',()=>act('setDraw',g,[...document.querySelectorAll('[data-d]')].map(s=>Number(s.value))));
+  $('#pane').querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',()=>{const c=b.closest('[data-m]'),v={};c.querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.value.trim());act('saveMatch',g,b.dataset.save,v)}));
+  $('#pane').querySelectorAll('[data-clr]').forEach(b=>b.addEventListener('click',()=>act('clearMatch',g,b.dataset.clr)));
+}
+
+/* 교사: 규칙·접속코드 */
+function settingView(){
+  const g=grade,R=D.rules[g],K=[['출전인원','조별 출전 인원'],['여학생최소','출전 여학생 최소'],['남학생최대','출전 남학생 최대'],['파워최대','출전 파워스포츠 최대']];
+  $('#pane').innerHTML=`<div class="card"><h3>${g}학년 조 편성 규칙</h3><p class="muted" style="margin:0 0 10px">예: 출전 6명 중 여학생 2명 이상, 남학생 4명 이하. 여학생이 적은 반은 앱이 그 반에서 가능한 만큼으로 자동 조정해요.</p>
+   <div class="flex">${K.map(([k,l])=>`<label class="flex" style="gap:6px">${l}<input type="number" min="0" max="9" data-rule="${k}" value="${esc(R[k])}" style="width:72px"></label>`).join('')}<button class="pri" id="sr">규칙 저장</button></div></div>
+   <div class="card"><h3>${g}학년 반별 접속코드</h3><p class="muted" style="margin:0 0 8px">반 대표 학생에게만 알려 주세요. 코드는 구글 시트 [접속코드] 탭에서 바꿀 수 있어요.</p>
+   <table><tr><th>반</th><th>코드</th><th>상태</th></tr>${(D.classes||[]).filter(x=>x.g===g).map(x=>`<tr><td>${x.c}반</td><td><b>${esc(x.code)}</b></td><td>${x.locked?'마감':'편성 가능'}</td></tr>`).join('')}</table></div>`;
+  $('#sr').addEventListener('click',()=>{const r={};document.querySelectorAll('[data-rule]').forEach(i=>r[i.dataset.rule]=Number(i.value));act('setRules',g,r)});
+}
+
+const saved=load('bv_code');if(saved)enter(saved);else loginView();
+}
+</script>
+</body>
+</html>
