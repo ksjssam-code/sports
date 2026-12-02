@@ -54,7 +54,8 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 8px;b
 .login .ball{width:120px;height:120px;margin:0 auto 18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ffd9c2 30%,var(--court) 75%);box-shadow:0 14px 30px #f26b1d44}
 .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .rank td:first-child{font-weight:800;width:56px}
-.guide h3{margin-top:4px}.guide ul,.guide ol{margin:6px 0 0;padding-left:20px}.guide li{margin:3px 0}
+.guide h3{margin-top:4px}.subtabs{margin:0 0 10px}.subtabs button{font-size:14px;padding:7px 12px;min-height:38px}
+#pub{max-width:900px;margin:0 auto}.guide ul,.guide ol{margin:6px 0 0;padding-left:20px}.guide li{margin:3px 0}
 .sched{display:grid;gap:10px}.sched .it{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start;border-left:4px solid var(--court);background:#fffaf6;border-radius:10px;padding:10px 12px}
 .sched .d{font-weight:800;font-size:18px;line-height:1.2}.sched .d small{display:block;font-size:13px;font-weight:600;color:var(--muted)}
 .court{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.court>div{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center;background:#f3fbf6}
@@ -76,7 +77,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const app=$('#app');
 let code='',D=null,tab='',grade=2,assign={},busy=false,timer=null;
-const MLABEL={'R1-1':'12월 8일 전반 · 1라운드','R1-2':'12월 8일 후반 · 1라운드','P34':'12월 22일 전반 · 3·4위전','F':'12월 22일 후반 · 결승'};
+const MLABEL={'R1-1':'12월 8일 1경기 · 1라운드','R1-2':'12월 8일 2경기 · 1라운드','P34':'12월 22일 1경기 · 3·4위전','F':'12월 22일 2경기 · 결승'};
 const MPOS={'R1-1':['①','②'],'R1-2':['③','④']};
 
 function toast(t,err){const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=false;clearTimeout(m._t);m._t=setTimeout(()=>m.hidden=true,err?6000:2500)}
@@ -137,57 +138,61 @@ const tags=s=>`<span class="tag ${s['성별']==='여'?'f':s['성별']==='남'?'m
 const ruleText=R=>`조마다 출전 <b>${R['출전인원']}명</b> · 출전 여학생 <b>${R['여학생최소']}명 이상</b> · 출전 남학생 <b>${R['남학생최대']}명 이하</b> · 출전 파워스포츠 <b>${R['파워최대']}명 이하</b> · 나머지는 예비`;
 
 /* ---------- 대회 안내 ---------- */
-const SCHED=[
-  {d:'12월 8일(화)',t:'1라운드',it:['2학년 3교시(11:00~11:45) · 3학년 4교시','전반 15분: ①번 반 vs ②번 반 / 후반 15분: ③번 반 vs ④번 반','이긴 반은 결승, 진 반은 3·4위전으로']},
-  {d:'12월 22일(화)',t:'3·4위전 · 결승',it:['전반 15분: 3·4위전(8일에 진 두 반)','후반 15분: 결승(8일에 이긴 두 반)','경기 후 시상 · 소감 나누기']}
-];
 const MATCH_DAYS=[new Date('2026-12-08T11:00:00+09:00'),new Date('2026-12-22T11:00:00+09:00')];
 function dday(){const now=new Date(),n=MATCH_DAYS.find(d=>d.getTime()+3*3600e3>now.getTime());if(!n)return '';const k=Math.ceil((new Date(n.toDateString())-new Date(now.toDateString()))/864e5);return k<=0?'오늘 경기':'D-'+k}
-function guideHTML(R){
-  const r=R||{'출전인원':6,'여학생최소':1,'남학생최대':5,'파워최대':4};
-  return `<div class="guide">
-  <div class="card"><div class="flex" style="justify-content:space-between"><h2 style="margin:0">대회 일정</h2>${dday()?`<span class="dday">${dday()}</span>`:''}</div>
-   <p class="muted" style="margin:4px 0 10px">장소: 체육관 · 배드민턴 코트 2면 · 반 대항 빅발리볼</p>
-   <div class="sched">${SCHED.map(x=>`<div class="it"><div class="d">${x.d}<small>${x.t}</small></div><ul>${x.it.map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('')}</div></div>
-  <div class="grid">
-  <div class="card"><h3>경기 방식</h3>
-   <div class="court"><div><b>1번 코트</b>A조 vs A조<div class="net"></div>6 : 6</div><div><b>2번 코트</b>B조 vs B조<div class="net"></div>6 : 6</div></div>
-   <ul><li>반을 <b>A조·B조</b>로 나눠 두 코트에서 <b>동시에</b> 경기해요.</li><li><b>15분 시간제</b> · 랠리에서 이긴 팀이 1점(랠리포인트).</li><li><b>A조 점수 + B조 점수</b>가 많은 반이 승리.</li><li>합계가 같으면 반별 4명(조별 2명)이 <b>서브 대결</b>.</li><li>두 반이 경기할 때 나머지 두 반은 쉬면서 응원하고, 반별 1명이 점수 기록을 도와요.</li></ul></div>
-  <div class="card"><h3>경기 규칙</h3><ol>
-   <li>서브는 <b>언더핸드</b>만. 넘기기 어려우면 숏 서비스 라인 앞까지 나와서 서브해도 돼요.</li>
-   <li>우리 편끼리 <b>4번 이내</b>에 넘겨요.</li>
-   <li>넘기기 전에 <b>우리 편 2명 이상</b>이 공을 만져야 해요(서브 리시브 포함).</li>
-   <li>같은 학생이 <b>연속으로 두 번</b> 칠 수 없어요.</li>
-   <li>네트 위에서 내리치는 <b>강타(스파이크) 금지</b> → 상대 1점.</li>
-   <li>공이 바닥에 닿거나, 라인 밖 50cm를 넘거나, 손으로 네트를 건드리면 상대 1점.</li>
-   <li>서브권을 얻으면 <b>시계 방향으로 한 칸</b> 로테이션. 예비 선수는 서브할 때 돌아가며 들어가요.</li>
-   <li>셔틀콕 학생이나 여학생이 넘긴 공으로 득점하면 <b>1점 추가</b>.</li></ol></div>
-  <div class="card"><h3>조 편성 규정</h3><ul>
-   <li>반 학생 전원을 A조·B조에 나눠요. 두 조 인원 차이는 1명 이하.</li>
-   <li>조마다 출전 <b>${esc(r['출전인원'])}명</b>, 나머지는 예비.</li>
-   <li>조마다 출전 여학생 <b>${esc(r['여학생최소'])}명 이상</b>, 출전 남학생 <b>${esc(r['남학생최대'])}명 이하</b>.</li>
-   <li>조마다 출전 파워스포츠 학생 <b>${esc(r['파워최대'])}명 이하</b> → 파워·셔틀 학생을 고르게 섞어요.</li>
-   <li>조 인원이 5명인 반과 경기할 때는 상대도 5명만 들어가 5:5로 해요.</li>
-   <li>반 대표가 <b>12월 8일 경기 전까지</b> 앱에서 제출하고, 선생님이 마감하면 확정돼요.</li></ul>
-   ${R?'':'<p class="muted">숫자는 기본값이에요. 학년별 기준은 로그인 후 볼 수 있어요.</p>'}</div>
-  <div class="card"><h3>안전 수칙</h3><ul>
-   <li>공을 받으러 갈 때 <b>"내 공!"</b> 외치기 — 외친 사람만 받아요.</li>
-   <li>네트를 잡거나 매달리지 않기, 지주 주변으로 뛰어들지 않기.</li>
-   <li>공이 옆 코트로 넘어가면 호루라기에 맞춰 <b>즉시 멈추고</b> 선생님이 가져와요.</li>
-   <li>쉬는 반은 휴식·응원 구역에서만 대기.</li>
-   <li>실내화 착용, 손목·손가락 준비운동 필수.</li></ul></div>
-  <div class="card"><h3>시상</h3><ul>
-   <li><b>우승반 · 준우승반</b> (학년별)</li>
-   <li><b>페어플레이상</b> — 경기 전후 인사, 상대 반 응원, 장비 정리를 가장 잘한 반</li>
-   <li><b>베스트 도우미상</b> — 같은 반 셔틀콕 친구를 잘 도와준 파워스포츠 학생</li></ul></div>
-  <div class="card"><h3>반 대표가 할 일</h3><ol>
-   <li>접속코드로 들어가 <b>우리 반 조 편성</b>에서 A조·B조, 출전·예비를 정해요.</li>
-   <li>규칙 확인 메시지가 모두 초록색이 되면 이름을 쓰고 <b>제출</b>.</li>
-   <li>마감 전까지는 고쳐서 다시 낼 수 있어요.</li>
-   <li>경기 날 우리 반 조와 로테이션 순서를 친구들에게 알려 줘요.</li></ol></div>
-  </div></div>`;
+let gsec='schedule';
+const TL=(g1,g2)=>[['0~5분','준비','출석 · 준비운동(손목·손가락) · 조와 로테이션 순서 확인'],['5~20분',g1,'전반 7분 → 코트 체인지 1분 → 후반 7분'],['20~25분','교대·정비','점수 합산·발표 · 다음 경기 반 입장'],['25~40분',g2,'전반 7분 → 코트 체인지 1분 → 후반 7분'],['40~45분','마무리','결과 발표 · 공·조끼 정리']];
+function guideSections(r,pub){return [
+ ['schedule','일정',`<div class="flex" style="justify-content:space-between"><h3 style="margin:0">대회 일정</h3>${dday()?`<span class="dday">${dday()}</span>`:''}</div>
+  <p class="muted" style="margin:4px 0 10px">체육관 · 배드민턴 코트 2면 · 2학년 3교시(11:00~11:45), 3학년 4교시 · 한 교시 45분</p>
+  <div class="sched"><div class="it"><div class="d">12월 8일<small>1라운드</small></div><ul><li>1경기: ①번 반 vs ②번 반</li><li>2경기: ③번 반 vs ④번 반</li><li>이긴 반 → 결승, 진 반 → 3·4위전</li></ul></div>
+  <div class="it"><div class="d">12월 22일<small>순위 결정</small></div><ul><li>1경기: 3·4위전 (8일에 진 두 반)</li><li>2경기: 결승 (8일에 이긴 두 반)</li></ul></div></div>
+  <p class="muted" style="margin:10px 0 0">①~④번은 선생님이 대진 추첨으로 정해요. 대진·결과 탭에서 확인하세요.</p>`],
+ ['time','시간표',`<h3>한 교시(45분) 진행 순서</h3><p class="muted" style="margin:0 0 8px">12월 8일과 22일 모두 같은 순서예요. 경기 중인 두 반 외의 두 반은 쉬면서 응원해요.</p>
+  <table><tr><th>시간</th><th>순서</th><th>내용</th></tr>${TL('1경기','2경기').map(x=>`<tr><td style="white-space:nowrap"><b>${x[0]}</b></td><td style="white-space:nowrap">${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</table>
+  <ul><li><b>한 경기 = 15분</b>: 전반 7분 + 코트 체인지 1분 + 후반 7분</li><li>코트 체인지: 전반이 끝나면 같은 코트에서 <b>네트 반대편으로 자리를 바꿔요</b>(조명·바람 차이 공평하게).</li><li>A조는 1번 코트, B조는 2번 코트에서 <b>동시에</b> 경기해요.</li></ul>`],
+ ['play','경기 방식',`<h3>경기 방식</h3><div class="court"><div><b>1번 코트</b>A조 vs A조<div class="net"></div>6 : 6</div><div><b>2번 코트</b>B조 vs B조<div class="net"></div>6 : 6</div></div>
+  <ul><li>반을 A조·B조로 나눠, 두 반의 A조끼리·B조끼리 동시에 경기해요.</li><li>코트에는 조마다 <b>6명</b>(앞줄 3, 뒷줄 3). 나머지는 예비 선수.</li><li>서브권을 얻으면 <b>시계 방향으로 한 칸</b> 로테이션. 예비 선수는 서브 차례 때 한 명씩 돌아가며 들어가요.</li><li>조 인원이 5명인 반과 붙으면 상대도 5명만 들어가 <b>5:5</b>로 해요.</li><li>쉬는 반은 휴식·응원 구역에서 응원하고, 반별 1명이 점수 기록을 도와요.</li></ul>`],
+ ['rule','경기 규칙',`<h3>경기 규칙</h3><ol>
+  <li>서브는 <b>언더핸드</b>만. 넘기기 어려우면 숏 서비스 라인 앞까지 나와서 서브해도 돼요.</li>
+  <li>우리 편끼리 <b>4번 이내</b>에 넘겨요.</li>
+  <li>넘기기 전에 <b>우리 편 2명 이상</b>이 공을 만져야 해요(서브 리시브 포함).</li>
+  <li>같은 학생이 <b>연속으로 두 번</b> 칠 수 없어요.</li>
+  <li>네트 위에서 내리치는 <b>강타(스파이크) 금지</b>.</li>
+  <li>손으로 네트를 건드리거나, 네트 아래로 상대 코트에 들어가면 반칙.</li>
+  <li>라인 밖 50cm까지 떨어진 공은 <b>인(in)</b>으로 인정해요.</li></ol>`],
+ ['score','점수·동점',`<h3>점수 규정</h3><ul>
+  <li><b>랠리포인트</b>: 서브권과 상관없이 랠리에서 이긴 팀이 1점.</li>
+  <li>상대 1점이 되는 경우: 공이 우리 코트 바닥에 닿음 · 우리가 친 공이 라인 밖(50cm 초과) · 4번 넘게 터치 · 연속 터치 · 강타 · 네트 터치.</li>
+  <li><b>보너스 +1점</b>: 셔틀콕 학생이나 여학생이 넘긴 공으로 득점하면 1점 더.</li>
+  <li><b>15점 상한</b>: 한 코트에서 어느 조든 15점에 먼저 닿으면 그 코트는 끝나고 점수는 그대로 둬요. 다른 코트는 시간까지 계속해요.</li>
+  <li><b>반 점수 = A조 점수 + B조 점수</b> → 많은 반이 승리.</li></ul>
+  <h3 style="margin-top:14px">동점 규정</h3><ul>
+  <li>후반 종료 때 반 점수 합계가 같으면 <b>바로 서든데스</b>: 두 코트에서 동시에 다음 랠리를 이어가고, <b>어느 코트든 먼저 1점을 낸 반</b>이 승리.</li>
+  <li>서든데스에서는 보너스 점수를 주지 않아요.</li>
+  <li>3·4위전과 결승도 같은 방법으로 정해요.</li></ul>`],
+ ['team','조 편성 규정',`<h3>조 편성 규정</h3><ul>
+  <li>반 학생 전원을 A조·B조에 나눠요. 두 조 인원 차이는 1명 이하.</li>
+  <li>조마다 출전 <b>${esc(r['출전인원'])}명</b>, 나머지는 예비.</li>
+  <li>조마다 출전 여학생 <b>${esc(r['여학생최소'])}명 이상</b>, 출전 남학생 <b>${esc(r['남학생최대'])}명 이하</b>.</li>
+  <li>조마다 출전 파워스포츠 학생 <b>${esc(r['파워최대'])}명 이하</b> → 파워·셔틀 학생을 고르게 섞어요.</li>
+  <li>반 대표가 <b>12월 8일 경기 전까지</b> 앱에서 제출하고, 선생님이 마감하면 확정돼요.</li></ul>
+  ${pub?'<p class="muted">숫자는 기본값이에요. 학년별 기준은 로그인 후 볼 수 있어요.</p>':''}
+  <h3 style="margin-top:14px">반 대표가 할 일</h3><ol><li>접속코드로 들어가 <b>우리 반 조 편성</b>에서 A조·B조, 출전·예비를 정해요.</li><li>규칙 확인이 모두 통과되면 이름을 쓰고 <b>제출</b>. 마감 전까지는 다시 낼 수 있어요.</li><li>경기 날 우리 반 조와 로테이션 순서를 친구들에게 알려 줘요.</li></ol>`],
+ ['safe','안전',`<h3>안전 수칙</h3><ul>
+  <li>공을 받으러 갈 때 <b>"내 공!"</b> 외치기 — 외친 사람만 받아요.</li>
+  <li>네트를 잡거나 매달리지 않기, 지주 주변으로 뛰어들지 않기.</li>
+  <li>공이 옆 코트로 넘어가면 호루라기에 맞춰 <b>즉시 멈추고</b> 선생님이 가져와요.</li>
+  <li>쉬는 반은 휴식·응원 구역에서만 대기.</li>
+  <li>실내화 착용, 손목·손가락 준비운동 필수. 안경 쓴 학생은 고정 밴드 권장.</li></ul>`]
+];}
+function guideHTML(R,pub){
+  const r=R||{'출전인원':6,'여학생최소':1,'남학생최대':5,'파워최대':4},S=guideSections(r,pub);
+  if(!S.some(x=>x[0]===gsec))gsec=S[0][0];
+  return `<div class="guide"><div class="tabs subtabs" role="tablist">${S.map(x=>`<button role="tab" data-g="${x[0]}" aria-selected="${gsec===x[0]}">${x[1]}</button>`).join('')}</div><div class="card">${S.find(x=>x[0]===gsec)[2]}</div></div>`;
 }
-function guideView(){$('#pane').innerHTML=guideHTML(D.rules[D.role==='teacher'?grade:D.g])}
+function bindGuide(box,R,pub){box.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>{gsec=b.dataset.g;box.innerHTML=guideHTML(R,pub);bindGuide(box,R,pub)}))}
+function guideView(){const R=D.rules[D.role==='teacher'?grade:D.g],box=$('#pane');box.innerHTML=guideHTML(R,false);bindGuide(box,R,false)}
 
 /* ---------- 로그인 ---------- */
 function loginView(err){
@@ -196,7 +201,7 @@ function loginView(err){
   <form id="lf" class="flex" style="justify-content:center"><input id="lc" inputmode="numeric" autocomplete="off" placeholder="접속코드" style="width:160px;text-align:center"><button class="pri">들어가기</button></form>
   <p class="muted" id="le" style="color:var(--bad)">${esc(err||'')}</p><button class="linkbtn" id="pg">코드 없이 대회 안내 보기</button></div><div id="pub"></div>`;
   $('#lf').addEventListener('submit',e=>{e.preventDefault();enter($('#lc').value.trim())});
-  $('#pg').addEventListener('click',()=>{$('#pub').innerHTML=guideHTML(null);$('#pub').scrollIntoView({behavior:'smooth'})});
+  $('#pg').addEventListener('click',()=>{const p=$('#pub');p.innerHTML=guideHTML(null,true);bindGuide(p,null,true);p.scrollIntoView({behavior:'smooth'})});
 }
 async function enter(c){
   if(!c)return;app.innerHTML='<div class="login"><div class="ball"></div><p class="muted">확인하는 중…</p></div>';
@@ -301,19 +306,20 @@ function bracketView(){
     const tie=t1!==''&&t1===t2;const v=k=>esc(m[k]==null?'':m[k]);
     const side=(i,c)=>`<div class="side ${w===c?'win':''}"><div class="cls">${MPOS[id]?MPOS[id][i]+' ':''}${c}반</div>
       ${T?`<div class="score">A<input inputmode="numeric" data-k="${i?'a2':'a1'}" value="${v(i?'반2_A':'반1_A')}">B<input inputmode="numeric" data-k="${i?'b2':'b1'}" value="${v(i?'반2_B':'반1_B')}"></div>`:`<div class="score">A ${v(i?'반2_A':'반1_A')||'-'} · B ${v(i?'반2_B':'반1_B')||'-'}</div>`}
-      <div class="total">${i?t2:t1}</div>${tie||num(m[i?'반2_서브':'반1_서브'])!=null?(T?`<div class="score">서브 대결<input inputmode="numeric" data-k="${i?'s2':'s1'}" value="${v(i?'반2_서브':'반1_서브')}"></div>`:`<div class="score">서브 대결 ${v(i?'반2_서브':'반1_서브')}</div>`):''}</div>`;
+      <div class="total">${i?t2:t1}</div>${tie?(T?`<input type="hidden" data-k="${i?'s2':'s1'}" value="${v(i?'반2_서브':'반1_서브')}"><button style="margin-top:6px" data-sd="${i}">${w===c?'서든데스 승리 ✓':'서든데스 승리'}</button>`:(w===c?'<div class="score">서든데스 승리</div>':'')):''}</div>`;
     return `<div class="card" data-m="${id}"><h3>${MLABEL[id]}</h3><div class="match">${side(0,p[0])}<span class="vs">VS</span>${side(1,p[1])}</div>
-      <p class="muted" style="text-align:center;margin:8px 0 0">${w?`<b style="color:var(--court)">${w}반 승리</b>`:tie?'동점 — 서브 대결 점수를 넣어 주세요':m['입력시각']?'결과 입력 중':'경기 전'}${m['입력시각']?' · '+esc(m['입력시각']):''}</p>
+      <p class="muted" style="text-align:center;margin:8px 0 0">${w?`<b style="color:var(--court)">${w}반 승리</b>`:tie?'동점 — 서든데스에서 먼저 1점 낸 반을 눌러 주세요':m['입력시각']?'결과 입력 중':'경기 전'}${m['입력시각']?' · '+esc(m['입력시각']):''}</p>
       ${T?`<div class="flex" style="justify-content:center;margin-top:8px"><button class="pri" data-save="${id}">점수 저장</button>${m['입력시각']?`<button data-clr="${id}">지우기</button>`:''}</div>`:''}</div>`}).join('')}</div>`;
   const fm=get('F'),pm=get('P34'),fw=fm&&winner(fm),pw=pm&&winner(pm);
   if(fw&&pw){const fl=P.F[0]===fw?P.F[1]:P.F[0],pl=P.P34[0]===pw?P.P34[1]:P.P34[0];
     h+=`<div class="card"><h3>${g}학년 최종 순위</h3><table class="rank"><tr><th>순위</th><th>반</th></tr>${[[1,fw],[2,fl],[3,pw],[4,pl]].map(([r,c])=>`<tr><td>${r}위</td><td>${c}반</td></tr>`).join('')}</table></div>`}
-  h+=`<p class="muted">A조 점수 + B조 점수가 반 점수예요. 합계가 같으면 서브 대결 점수로 승패를 정해요.</p>`;
+  h+=`<p class="muted">A조 점수 + B조 점수가 반 점수예요(코트별 15점 상한). 합계가 같으면 서든데스로 먼저 1점 낸 반이 이겨요.</p>`;
   $('#pane').innerHTML=h;
   if(!T)return;
   const rnd=$('#rnd');if(rnd)rnd.addEventListener('click',()=>{const a=[1,2,3,4];for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}document.querySelectorAll('[data-d]').forEach((s,i)=>s.value=a[i])});
   const sd=$('#sd');if(sd)sd.addEventListener('click',()=>act('setDraw',g,[...document.querySelectorAll('[data-d]')].map(s=>Number(s.value))));
   $('#pane').querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',()=>{const c=b.closest('[data-m]'),v={};c.querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.value.trim());act('saveMatch',g,b.dataset.save,v)}));
+  $('#pane').querySelectorAll('[data-sd]').forEach(b=>b.addEventListener('click',()=>{const c=b.closest('[data-m]'),v={};c.querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.value.trim());v.s1=b.dataset.sd==='0'?1:0;v.s2=b.dataset.sd==='1'?1:0;act('saveMatch',g,c.dataset.m,v)}));
   $('#pane').querySelectorAll('[data-clr]').forEach(b=>b.addEventListener('click',()=>act('clearMatch',g,b.dataset.clr)));
 }
 
