@@ -76,7 +76,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 8px;b
 const $=s=>document.querySelector(s);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const app=$('#app');
-let code='',D=null,tab='',grade=2,assign={},busy=false,timer=null;
+let code='',D=null,tab='',grade=2,assign={},busy=false,timer=null,ccls=1;
+const CAP=()=>D&&D.role==='captain';
+const curC=()=>CAP()?ccls:D.c;
+const curLocked=()=>CAP()?!!((D.classes||[]).find(x=>x.c===ccls)||{}).locked:D.locked;
 const MLABEL={'R1-1':'12월 8일 1경기 · 1라운드','R1-2':'12월 8일 2경기 · 1라운드','P34':'12월 22일 1경기 · 3·4위전','F':'12월 22일 2경기 · 결승'};
 const MPOS={'R1-1':['①','②'],'R1-2':['③','④']};
 
@@ -208,18 +211,18 @@ function loginView(err){
 async function enter(c){
   if(!c)return;app.innerHTML='<div class="login"><div class="ball"></div><p class="muted">확인하는 중…</p></div>';
   try{D=await call('getData',c);code=c;store('bv_code',c);
-    tab=D.role==='teacher'?'status':'team';grade=D.role==='teacher'?2:D.g;initAssign();render()}
+    tab=D.role==='teacher'?'status':'team';grade=D.role==='teacher'?2:D.g;ccls=1;initAssign();render()}
   catch(e){store('bv_code',null);loginView((e&&e.message)||String(e))}
 }
 $('#out').addEventListener('click',()=>{store('bv_code',null);code='';D=null;clearInterval(timer);loginView()});
 
-function initAssign(){assign={};if(D.role==='rep')(D.team||[]).forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']})}
+function initAssign(){assign={};if(D.role==='rep'||CAP())(D.team||[]).filter(r=>Number(r['반'])===curC()).forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']})}
 
 /* ---------- 화면 ---------- */
 function render(){
   $('#out').hidden=false;
-  $('#who').textContent=D.role==='teacher'?'선생님':`${D.g}학년 ${D.c}반 대표`;
-  const T=D.role==='teacher'?[['status','조 편성 현황'],['bracket','대진·결과'],['guide','대회 안내'],['setting','규칙·접속코드']]:[['team','우리 반 조 편성'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']];
+  $('#who').textContent=D.role==='teacher'?'선생님':CAP()?`${D.g}학년 ${D.title}`:`${D.g}학년 ${D.c}반 대표`;
+  const T=D.role==='teacher'?[['status','조 편성 현황'],['bracket','대진·결과'],['guide','대회 안내'],['setting','규칙·접속코드']]:CAP()?[['team','반별 조 편성'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']]:[['team','우리 반 조 편성'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']];
   let h=`<div class="tabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}`;
   if(D.role==='teacher')h+=`<span style="flex:1"></span><div class="seg">${[2,3].map(g=>`<button data-grade="${g}" class="${grade===g?'on A':''}">${g}학년</button>`).join('')}</div><button id="rf">새로고침</button>`;
   h+='</div><div id="pane"></div>';app.innerHTML=h;
@@ -229,11 +232,11 @@ function render(){
   ({team:teamView,roster:rosterView,bracket:bracketView,status:statusView,setting:settingView,guide:guideView})[tab]();
   clearInterval(timer);if(D.role==='teacher'&&tab!=='setting'&&tab!=='guide')timer=setInterval(()=>{if(!busy&&!document.querySelector('#pane input:focus'))refresh(true)},30000);
 }
-async function refresh(silent){try{D=await call('getData',code);if(D.role==='rep')initAssign();render();if(silent!==true)toast('새로고침 완료')}catch(e){if(silent!==true)toast(e.message||String(e),true)}}
+async function refresh(silent){try{D=await call('getData',code);if(D.role!=='teacher')initAssign();render();if(silent!==true)toast('새로고침 완료')}catch(e){if(silent!==true)toast(e.message||String(e),true)}}
 
 /* 대표: 우리 반 조 편성 */
 function myMatches(){
-  const {o,P,get}=bracket(D.g);const c=D.c;
+  const {o,P,get}=bracket(D.g);const c=curC();
   if(!o)return `<div class="card next"><h3>우리 반 경기 일정</h3><p class="muted" style="margin:0">12월 8일 1라운드 · 대진 추첨 후 상대 반·경기 순서 결정 ${dday()?`<span class="dday">${dday()}</span>`:''}</p></div>`;
   const rows=['R1-1','R1-2','P34','F'].filter(id=>P[id]&&P[id].includes(c)).map(id=>{const m=get(id)||{},w=winner(m),opp=P[id][0]===c?P[id][1]:P[id][0];
     return `<li><b>${MLABEL[id]}</b> — vs ${opp}반${w?(w===c?' · <b style="color:var(--court)">승리</b>':' · 패배'):''}</li>`}).join('');
@@ -242,19 +245,20 @@ function myMatches(){
   return `<div class="card next"><div class="flex" style="justify-content:space-between"><h3 style="margin:0">우리 반 경기 일정</h3>${dday()?`<span class="dday">${dday()}</span>`:''}</div><ul style="margin:8px 0 0;padding-left:20px">${rows}${next}</ul></div>`;
 }
 function teamView(){
-  const R=D.rules[D.g],S=D.roster.filter(r=>Number(r['반'])===D.c);
-  const saved=(D.team||[])[0];const {errs,info}=validate(S,R);
-  let h=myMatches()+`<div class="card"><h2>${D.g}학년 ${D.c}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
-  <p style="margin:8px 0 0">${D.locked?'<span class="badge lock">마감됨</span>':saved?`<span class="badge done">제출됨 · ${esc(saved['제출시각'])} · ${esc(saved['대표'])}</span>`:'<span class="badge none">아직 제출 안 함</span>'}</p></div>
+  const C=curC(),L=curLocked(),R=D.rules[D.g],S=D.roster.filter(r=>Number(r['반'])===C);
+  const saved=(D.team||[]).find(r=>Number(r['반'])===C);const {errs,info}=validate(S,R);
+  const pick=CAP()?`<div class="card"><div class="flex" style="justify-content:space-between"><b>${D.g}학년 ${esc(D.title)} · 반 선택</b><div class="seg">${[1,2,3,4].map(c=>{const sub=(D.team||[]).some(r=>Number(r['반'])===c),lk=((D.classes||[]).find(x=>x.c===c)||{}).locked;return `<button data-cc="${c}" class="${c===C?'on A':''}">${c}반${lk?' 🔒':sub?' ✓':''}</button>`}).join('')}</div></div><p class="muted" style="margin:6px 0 0">✓ 제출 · 🔒 마감 · 반을 바꾸면 저장하지 않은 편성은 사라짐</p></div>`:'';
+  let h=pick+myMatches()+`<div class="card"><h2>${D.g}학년 ${C}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
+  <p style="margin:8px 0 0">${L?'<span class="badge lock">마감됨</span>':saved?`<span class="badge done">제출됨 · ${esc(saved['제출시각'])} · ${esc(saved['대표'])}</span>`:'<span class="badge none">아직 제출 안 함</span>'}</p></div>
   <div class="grid">${['A','B'].map(t=>{const x=info[t];return `<div class="card team ${t}"><h3>${t}조</h3><div class="big">${x.st.length}<span class="muted" style="font-size:16px"> / ${x.need}명 출전</span></div>
    <div class="stat"><span>출전 여 ${x.f} · 남 ${x.m}</span><span>파워 ${x.p} · 셔틀 ${x.st.length-x.p}</span><span>예비 ${x.all.length-x.st.length}</span></div>
    <div class="names"><b>출전</b> ${x.st.map(y=>esc(y.s['이름'])).join(', ')||'-'}</div><div class="names muted"><b>예비</b> ${x.all.filter(y=>y.role==='예비').map(y=>esc(y.s['이름'])).join(', ')||'-'}</div></div>`}).join('')}</div>
   <div class="card"><h3>반 학생 ${S.length}명 — 조·출전/예비 선택</h3>
   ${S.map(s=>{const a=assign[s['번호']]||{};return `<div class="row"><span class="muted" style="width:26px">${esc(s['번호'])}</span><span class="nm">${esc(s['이름'])}</span>${tags(s)}
-   <span class="seg">${['A','B'].map(t=>`<button data-n="${esc(s['번호'])}" data-t="${t}" class="${a.team===t?'on '+t:''}" ${D.locked?'disabled':''}>${t}조</button>`).join('')}</span>
-   <button class="role ${a.role==='예비'?'res':'on'}" data-r="${esc(s['번호'])}" ${!a.team||D.locked?'disabled':''}>${a.team?(a.role==='예비'?'예비':'출전'):'출전/예비'}</button></div>`}).join('')}</div>
+   <span class="seg">${['A','B'].map(t=>`<button data-n="${esc(s['번호'])}" data-t="${t}" class="${a.team===t?'on '+t:''}" ${L?'disabled':''}>${t}조</button>`).join('')}</span>
+   <button class="role ${a.role==='예비'?'res':'on'}" data-r="${esc(s['번호'])}" ${!a.team||L?'disabled':''}>${a.team?(a.role==='예비'?'예비':'출전'):'출전/예비'}</button></div>`}).join('')}</div>
   <div class="card">${errs.length?`<ul class="errs">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="okmsg">규칙 확인 완료 · 제출 가능</p>'}
-   <div class="flex" style="margin-top:12px"><input id="rep" placeholder="대표 이름" maxlength="20" value="${esc(load('bv_rep')||'')}" ${D.locked?'disabled':''}><button class="pri" id="sub" ${errs.length||D.locked?'disabled':''}>선생님께 제출</button></div>
+   <div class="flex" style="margin-top:12px"><input id="rep" placeholder="${CAP()?'기장 이름':'대표 이름'}" maxlength="20" value="${esc(load('bv_rep')||'')}" ${L?'disabled':''}><button class="pri" id="sub" ${errs.length||L?'disabled':''}>선생님께 제출</button></div>
    <p class="muted">마감 전까지 수정·재제출 가능 · 우리 반 조 편성은 다른 반 비공개</p></div>`;
   $('#pane').innerHTML=h;
   $('#pane').querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{const n=b.dataset.n,t=b.dataset.t;
@@ -262,7 +266,8 @@ function teamView(){
     const was=assign[n];assign[n]={team:t,role:was&&was.team===t?was.role:(cur<R['출전인원']?'출전':'예비')};teamView()}));
   $('#pane').querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{const a=assign[b.dataset.r];if(a){a.role=a.role==='예비'?'출전':'예비';teamView()}}));
   const sb=$('#sub');if(sb)sb.addEventListener('click',()=>{const nm=$('#rep').value.trim();if(!nm){toast('대표 이름 입력 필요',true);return}store('bv_rep',nm);
-    act('saveTeam',nm,S.map(s=>({n:s['번호'],team:(assign[s['번호']]||{}).team||'',role:(assign[s['번호']]||{}).role||'출전'}))).then(initAssign)});
+    act('saveTeam',nm,S.map(s=>({n:s['번호'],team:(assign[s['번호']]||{}).team||'',role:(assign[s['번호']]||{}).role||'출전'})),C).then(initAssign)});
+  $('#pane').querySelectorAll('[data-cc]').forEach(b=>b.addEventListener('click',()=>{ccls=Number(b.dataset.cc);initAssign();teamView()}));
 }
 
 /* 대표: 반별 전체 명단 (조 편성은 비공개) */
@@ -331,7 +336,7 @@ function settingView(){
   $('#pane').innerHTML=`<div class="card"><h3>${g}학년 조 편성 규칙</h3><p class="muted" style="margin:0 0 10px">예: 출전 6명 중 여학생 2명 이상, 남학생 4명 이하 · 여학생이 적은 반은 가능한 범위로 자동 조정</p>
    <div class="flex">${K.map(([k,l])=>`<label class="flex" style="gap:6px">${l}<input type="number" min="0" max="9" data-rule="${k}" value="${esc(R[k])}" style="width:72px"></label>`).join('')}<button class="pri" id="sr">규칙 저장</button></div></div>
    <div class="card"><h3>${g}학년 반별 접속코드</h3><p class="muted" style="margin:0 0 8px">반 대표 학생에게만 안내 · 코드 변경은 구글 시트 [접속코드] 탭</p>
-   <table><tr><th>반</th><th>코드</th><th>상태</th></tr>${(D.classes||[]).filter(x=>x.g===g).map(x=>`<tr><td>${x.c}반</td><td><b>${esc(x.code)}</b></td><td>${x.locked?'마감':'편성 가능'}</td></tr>`).join('')}</table></div>`;
+   <table><tr><th>반</th><th>코드</th><th>상태</th></tr>${(D.classes||[]).filter(x=>x.g===g).map(x=>`<tr><td>${x.c}반</td><td><b>${esc(x.code)}</b></td><td>${x.locked?'마감':'편성 가능'}</td></tr>`).join('')}${(D.captains||[]).filter(x=>x.g===g).map(x=>`<tr><td>${esc(x.title)}</td><td><b>${esc(x.code)}</b></td><td>학년 전체 조 편성</td></tr>`).join('')}</table></div>`;
   $('#sr').addEventListener('click',()=>{const r={};document.querySelectorAll('[data-rule]').forEach(i=>r[i.dataset.rule]=Number(i.value));act('setRules',g,r)});
 }
 

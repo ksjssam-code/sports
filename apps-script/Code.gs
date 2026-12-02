@@ -35,11 +35,11 @@ function setup() {
   if (ru.getLastRow() < 2) { ru.clear(); ru.getRange(1, 1, 1, 5).setValues([HEAD.rule]); ru.getRange(2, 1, 2, 5).setValues([2, 3].map(g => [g].concat(RULE_KEYS.map(k => RULE_DEFAULT[k])))); }
   ['team', 'draw', 'match'].forEach(k => { const x = get(k); if (x.getLastRow() < 1) x.getRange(1, 1, 1, HEAD[k].length).setValues([HEAD[k]]); });
   SpreadsheetApp.flush();
-  Logger.log('완료: [접속코드] 시트에서 교사 코드와 반별 코드를 확인하세요.');
+  Logger.log('완료: [접속코드] 시트에서 코드 확인');
 }
 
 function doGet() {
-  return ContentService.createTextOutput('빅발리볼 API가 동작 중이에요. 화면은 GitHub Pages 주소로 들어가세요.');
+  return ContentService.createTextOutput('빅발리볼 API 동작 중 · 화면은 GitHub Pages 주소');
 }
 // 화면(GitHub Pages)에서 보내는 요청: { fn: 함수이름, args: [...] } → { ok, data } 또는 { ok:false, error }
 const API = { getData: getData, saveTeam: saveTeam, setLock: setLock, setRules: setRules, setDraw: setDraw, saveMatch: saveMatch, clearMatch: clearMatch };
@@ -48,7 +48,7 @@ function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const f = API[req.fn];
-    if (!f) throw new Error('알 수 없는 요청이에요.');
+    if (!f) throw new Error('알 수 없는 요청');
     out = { ok: true, data: f.apply(null, Array.isArray(req.args) ? req.args : []) };
   } catch (err) {
     out = { ok: false, error: (err && err.message) || String(err) };
@@ -57,7 +57,7 @@ function doPost(e) {
 }
 
 /* ---------- 시트 도우미 ---------- */
-function sh_(k) { const s = SpreadsheetApp.getActive().getSheetByName(SH[k]); if (!s) throw new Error('setup을 먼저 실행해 주세요.'); return s; }
+function sh_(k) { const s = SpreadsheetApp.getActive().getSheetByName(SH[k]); if (!s) throw new Error('setup 실행 필요'); return s; }
 function table_(k) {
   const v = sh_(k).getDataRange().getValues(); const h = HEAD[k];
   return v.slice(1).filter(r => r.some(x => x !== '')).map(r => { const o = {}; h.forEach((key, i) => { let x = r[i]; if (x instanceof Date) x = Utilities.formatDate(x, 'Asia/Seoul', 'MM/dd HH:mm'); o[key] = x; }); return o; });
@@ -76,11 +76,12 @@ function now_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM/dd H
 function auth_(code) {
   code = String(code || '').trim();
   const row = table_('set').find(r => String(r['접속코드']).trim() === code && code !== '');
-  if (!row) throw new Error('접속코드가 맞지 않아요.');
+  if (!row) throw new Error('접속코드 불일치');
   if (row['구분'] === '교사') return { role: 'teacher' };
+  if (row['구분'] === '기장' || row['구분'] === '부기장') return { role: 'captain', title: row['구분'], g: Number(row['학년']) };
   return { role: 'rep', g: Number(row['학년']), c: Number(row['반']), locked: row['마감'] === true || row['마감'] === 'TRUE' };
 }
-function teacher_(code) { const a = auth_(code); if (a.role !== 'teacher') throw new Error('교사 코드가 필요해요.'); return a; }
+function teacher_(code) { const a = auth_(code); if (a.role !== 'teacher') throw new Error('교사 코드 필요'); return a; }
 function withLock_(fn) { const l = LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { l.releaseLock(); } }
 
 /* ---------- 조회 ---------- */
@@ -91,6 +92,14 @@ function getData(code) {
   if (a.role === 'teacher') {
     out.roster = roster; out.team = team;
     out.classes = set.filter(r => r['구분'] === '대표').map(r => ({ g: Number(r['학년']), c: Number(r['반']), code: String(r['접속코드']), locked: r['마감'] === true || r['마감'] === 'TRUE' }));
+    out.captains = set.filter(r => r['구분'] === '기장' || r['구분'] === '부기장').map(r => ({ g: Number(r['학년']), title: r['구분'], code: String(r['접속코드']) }));
+  } else if (a.role === 'captain') {
+    // 기장·부기장: 같은 학년 전체 명단·조 편성
+    const grade = (r) => Number(r['학년']) === a.g;
+    Object.assign(out, { g: a.g, title: a.title, roster: roster.filter(grade), team: team.filter(grade) });
+    out.classes = set.filter(r => r['구분'] === '대표' && Number(r['학년']) === a.g).map(r => ({ g: a.g, c: Number(r['반']), locked: r['마감'] === true || r['마감'] === 'TRUE' }));
+    out.rules = { [a.g]: out.rules[a.g] };
+    out.draw = draw.filter(grade); out.match = match.filter(grade);
   } else {
     const mine = (r) => Number(r['학년']) === a.g && Number(r['반']) === a.c;
     // 같은 학년 반별 전체 명단은 공유, 조 편성은 자기 반 것만
@@ -106,28 +115,34 @@ function getData(code) {
 function validate_(students, assign, R) {
   const errs = [], by = {}; assign.forEach(x => by[x.n] = x);
   const miss = students.filter(s => !by[s['번호']] || !by[s['번호']].team);
-  if (miss.length) errs.push('조를 정하지 않은 학생: ' + miss.map(s => s['이름']).join(', '));
+  if (miss.length) errs.push('조 미배정: ' + miss.map(s => s['이름']).join(', '));
   const girls = students.filter(s => s['성별'] === '여').length, boys = students.filter(s => s['성별'] === '남').length;
   const minF = Math.min(R['여학생최소'], Math.floor(girls / 2));
   const T = { A: [], B: [] }; students.forEach(s => { const x = by[s['번호']]; if (x && T[x.team]) T[x.team].push({ s: s, role: x.role }); });
-  if (Math.abs(T.A.length - T.B.length) > 1) errs.push('A조와 B조 인원 차이는 1명 이하여야 해요.');
+  if (Math.abs(T.A.length - T.B.length) > 1) errs.push('A조·B조 인원 차이 1명 이하');
   ['A', 'B'].forEach(t => {
     const st = T[t].filter(x => x.role === '출전'), need = Math.min(R['출전인원'], T[t].length);
-    if (st.length !== need) errs.push(t + '조 출전 선수는 ' + need + '명이어야 해요 (지금 ' + st.length + '명).');
+    if (st.length !== need) errs.push(t + '조 출전 ' + need + '명 필요 (현재 ' + st.length + '명)');
     const f = st.filter(x => x.s['성별'] === '여').length, m = st.filter(x => x.s['성별'] === '남').length, p = st.filter(x => x.s['클럽'] === '파워스포츠').length;
     const tf = T[t].filter(x => x.s['성별'] !== '남').length, maxM = Math.max(R['남학생최대'], need - tf);
-    if (f < minF) errs.push(t + '조 출전 여학생이 ' + minF + '명 이상이어야 해요 (지금 ' + f + '명).');
-    if (m > maxM) errs.push(t + '조 출전 남학생은 ' + maxM + '명 이하여야 해요 (지금 ' + m + '명).');
-    if (p > R['파워최대']) errs.push(t + '조 출전 파워스포츠 학생은 ' + R['파워최대'] + '명 이하여야 해요 (지금 ' + p + '명).');
+    if (f < minF) errs.push(t + '조 출전 여학생 ' + minF + '명 이상 (현재 ' + f + '명)');
+    if (m > maxM) errs.push(t + '조 출전 남학생 ' + maxM + '명 이하 (현재 ' + m + '명)');
+    if (p > R['파워최대']) errs.push(t + '조 출전 파워스포츠 ' + R['파워최대'] + '명 이하 (현재 ' + p + '명)');
   });
   return errs;
 }
-function saveTeam(code, repName, assign) {
+function saveTeam(code, repName, assign, cls) {
   const a = auth_(code);
-  if (a.role !== 'rep') throw new Error('반 대표 코드로 들어와 주세요.');
-  if (a.locked) throw new Error('선생님이 마감해서 더 이상 바꿀 수 없어요.');
-  repName = String(repName || '').trim().slice(0, 20);
-  if (!repName) throw new Error('대표 이름을 적어 주세요.');
+  if (a.role === 'captain') {
+    a.c = Number(cls);
+    if (!(a.c >= 1 && a.c <= 4)) throw new Error('반 선택 필요');
+    const row = table_('set').find(r => r['구분'] === '대표' && Number(r['학년']) === a.g && Number(r['반']) === a.c);
+    a.locked = !!row && (row['마감'] === true || row['마감'] === 'TRUE');
+    repName = (String(repName || '').trim() || a.title).slice(0, 20) + '(' + a.title + ')';
+  } else if (a.role !== 'rep') throw new Error('반 대표 또는 기장 코드 필요');
+  if (a.locked) throw new Error('마감된 반 · 수정 불가');
+  repName = String(repName || '').trim().slice(0, 30);
+  if (!repName) throw new Error('이름 입력 필요');
   return withLock_(() => {
     const students = table_('roster').filter(r => Number(r['학년']) === a.g && Number(r['반']) === a.c);
     const clean = (assign || []).map(x => ({ n: Number(x.n), team: x.team === 'A' || x.team === 'B' ? x.team : '', role: x.role === '예비' ? '예비' : '출전' }));
@@ -147,10 +162,10 @@ function setLock(code, g, c, val) {
 }
 function setRules(code, g, r) {
   teacher_(code); g = Number(g);
-  if (g !== 2 && g !== 3) throw new Error('학년을 확인해 주세요.');
+  if (g !== 2 && g !== 3) throw new Error('학년 확인 필요');
   const v = {}; RULE_KEYS.forEach(k => v[k] = Number(r[k]));
-  if (!(v['출전인원'] >= 3 && v['출전인원'] <= 9) || RULE_KEYS.some(k => !(v[k] >= 0 && v[k] <= v['출전인원'] && Math.floor(v[k]) === v[k]))) throw new Error('규칙 숫자를 확인해 주세요.');
-  if (v['여학생최소'] + v['남학생최대'] < v['출전인원']) throw new Error('여학생 최소 + 남학생 최대가 출전 인원보다 작으면 조를 짤 수 없어요.');
+  if (!(v['출전인원'] >= 3 && v['출전인원'] <= 9) || RULE_KEYS.some(k => !(v[k] >= 0 && v[k] <= v['출전인원'] && Math.floor(v[k]) === v[k]))) throw new Error('규칙 숫자 확인 필요');
+  if (v['여학생최소'] + v['남학생최대'] < v['출전인원']) throw new Error('여학생 최소 + 남학생 최대 ≥ 출전 인원 필요');
   return withLock_(() => {
     const all = rules_(); all[g] = v;
     write_('rule', [2, 3].map(x => Object.assign({ '학년': x }, all[x])));
@@ -180,20 +195,20 @@ function pairs_(g, draw, match) {
 function setDraw(code, g, order) {
   teacher_(code); g = Number(g);
   const o = (order || []).map(Number);
-  if (o.length !== 4 || new Set(o).size !== 4 || o.some(x => x < 1 || x > 4)) throw new Error('1~4반을 한 번씩 넣어 주세요.');
+  if (o.length !== 4 || new Set(o).size !== 4 || o.some(x => x < 1 || x > 4)) throw new Error('1~4반 한 번씩 입력 필요');
   return withLock_(() => {
-    if (table_('match').some(r => Number(r['학년']) === g)) throw new Error('이미 경기 결과가 있어요. 결과를 먼저 지운 뒤 대진을 바꿔 주세요.');
+    if (table_('match').some(r => Number(r['학년']) === g)) throw new Error('경기 결과 존재 · 결과 삭제 후 대진 변경 가능');
     const rows = table_('draw').filter(r => Number(r['학년']) !== g); rows.push({ '학년': g, '①': o[0], '②': o[1], '③': o[2], '④': o[3] });
     rows.sort((x, y) => x['학년'] - y['학년']); write_('draw', rows); return getData(code);
   });
 }
 function saveMatch(code, g, id, v) {
   teacher_(code); g = Number(g);
-  if (MATCHES.indexOf(id) < 0) throw new Error('경기 이름이 맞지 않아요.');
-  const num = x => (x === '' || x === null || x === undefined) ? '' : (isFinite(Number(x)) && Number(x) >= 0 ? Math.floor(Number(x)) : (() => { throw new Error('점수는 0 이상의 숫자로 적어 주세요.'); })());
+  if (MATCHES.indexOf(id) < 0) throw new Error('경기 이름 오류');
+  const num = x => (x === '' || x === null || x === undefined) ? '' : (isFinite(Number(x)) && Number(x) >= 0 ? Math.floor(Number(x)) : (() => { throw new Error('점수: 0 이상 숫자'); })());
   return withLock_(() => {
     const all = table_('match'), p = pairs_(g, table_('draw'), all)[id];
-    if (!p) throw new Error(id === 'R1-1' || id === 'R1-2' ? '대진 추첨을 먼저 저장해 주세요.' : '1라운드 두 경기의 승패가 정해져야 입력할 수 있어요.');
+    if (!p) throw new Error(id === 'R1-1' || id === 'R1-2' ? '대진 추첨 먼저 저장' : '1라운드 두 경기 승패 확정 후 입력 가능');
     const rows = all.filter(r => !(Number(r['학년']) === g && r['경기'] === id));
     rows.push({ '학년': g, '경기': id, '반1': p[0], '반2': p[1], '반1_A': num(v.a1), '반1_B': num(v.b1), '반2_A': num(v.a2), '반2_B': num(v.b2), '반1_서브': num(v.s1), '반2_서브': num(v.s2), '입력시각': now_() });
     rows.sort((x, y) => x['학년'] - y['학년'] || MATCHES.indexOf(x['경기']) - MATCHES.indexOf(y['경기']));
@@ -204,7 +219,7 @@ function clearMatch(code, g, id) {
   teacher_(code); g = Number(g);
   return withLock_(() => {
     const all = table_('match');
-    if ((id === 'R1-1' || id === 'R1-2') && all.some(r => Number(r['학년']) === g && (r['경기'] === 'P34' || r['경기'] === 'F'))) throw new Error('2차시 경기 결과를 먼저 지워 주세요.');
+    if ((id === 'R1-1' || id === 'R1-2') && all.some(r => Number(r['학년']) === g && (r['경기'] === 'P34' || r['경기'] === 'F'))) throw new Error('12월 22일 경기 결과 먼저 삭제');
     write_('match', all.filter(r => !(Number(r['학년']) === g && r['경기'] === id))); return getData(code);
   });
 }
