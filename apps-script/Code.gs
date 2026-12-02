@@ -78,7 +78,11 @@ function auth_(code) {
   const row = table_('set').find(r => String(r['접속코드']).trim() === code && code !== '');
   if (!row) throw new Error('접속코드 불일치');
   if (row['구분'] === '교사') return { role: 'teacher' };
-  if (row['구분'] === '기장' || row['구분'] === '부기장') return { role: 'captain', title: row['구분'], g: Number(row['학년']) };
+  if (row['구분'] === '기장' || row['구분'] === '부기장') {
+    // 기장·부기장이 같은 코드를 쓰면 '기장·부기장'으로 표시
+    const same = table_('set').filter(r => (r['구분'] === '기장' || r['구분'] === '부기장') && String(r['접속코드']).trim() === code);
+    return { role: 'captain', title: same.length > 1 ? '기장·부기장' : row['구분'], g: Number(row['학년']) };
+  }
   return { role: 'rep', g: Number(row['학년']), c: Number(row['반']), locked: row['마감'] === true || row['마감'] === 'TRUE' };
 }
 function teacher_(code) { const a = auth_(code); if (a.role !== 'teacher') throw new Error('교사 코드 필요'); return a; }
