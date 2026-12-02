@@ -78,6 +78,7 @@ function auth_(code) {
   const row = table_('set').find(r => String(r['접속코드']).trim() === code && code !== '');
   if (!row) throw new Error('접속코드 불일치');
   if (row['구분'] === '교사') return { role: 'teacher' };
+  if (row['구분'] === '지도교사') return { role: 'coach' };
   if (row['구분'] === '기장' || row['구분'] === '부기장') {
     // 기장·부기장이 같은 코드를 쓰면 '기장·부기장'으로 표시
     const same = table_('set').filter(r => (r['구분'] === '기장' || r['구분'] === '부기장') && String(r['접속코드']).trim() === code);
@@ -85,6 +86,7 @@ function auth_(code) {
   }
   return { role: 'rep', g: Number(row['학년']), c: Number(row['반']), locked: row['마감'] === true || row['마감'] === 'TRUE' };
 }
+function staff_(code) { const a = auth_(code); if (a.role !== 'teacher' && a.role !== 'coach') throw new Error('교사 코드 필요'); return a; }
 function teacher_(code) { const a = auth_(code); if (a.role !== 'teacher') throw new Error('교사 코드 필요'); return a; }
 function withLock_(fn) { const l = LockService.getScriptLock(); l.waitLock(20000); try { return fn(); } finally { l.releaseLock(); } }
 
@@ -93,10 +95,14 @@ function getData(code) {
   const a = auth_(code);
   const roster = table_('roster'), team = table_('team'), draw = table_('draw'), match = table_('match'), set = table_('set');
   const out = { role: a.role, rules: rules_(), draw: draw, match: match };
-  if (a.role === 'teacher') {
+  if (a.role === 'coach') {
+    // 지도교사: 현황 보기·점수 입력만 (코드·규칙 변경 불가)
+    out.roster = roster; out.team = team;
+    out.classes = set.filter(r => r['구분'] === '대표').map(r => ({ g: Number(r['학년']), c: Number(r['반']), locked: r['마감'] === true || r['마감'] === 'TRUE' }));
+  } else if (a.role === 'teacher') {
     out.roster = roster; out.team = team;
     out.classes = set.filter(r => r['구분'] === '대표').map(r => ({ g: Number(r['학년']), c: Number(r['반']), code: String(r['접속코드']), locked: r['마감'] === true || r['마감'] === 'TRUE' }));
-    out.captains = set.filter(r => r['구분'] === '기장' || r['구분'] === '부기장').map(r => ({ g: Number(r['학년']), title: r['구분'], code: String(r['접속코드']) }));
+    out.captains = set.filter(r => ['기장', '부기장', '지도교사'].indexOf(r['구분']) >= 0).map(r => ({ g: Number(r['학년']), title: r['구분'], code: String(r['접속코드']) }));
   } else if (a.role === 'captain') {
     // 기장·부기장: 같은 학년 전체 명단·조 편성
     const grade = (r) => Number(r['학년']) === a.g;
@@ -207,7 +213,7 @@ function setDraw(code, g, order) {
   });
 }
 function saveMatch(code, g, id, v) {
-  teacher_(code); g = Number(g);
+  staff_(code); g = Number(g);
   if (MATCHES.indexOf(id) < 0) throw new Error('경기 이름 오류');
   const num = x => (x === '' || x === null || x === undefined) ? '' : (isFinite(Number(x)) && Number(x) >= 0 ? Math.floor(Number(x)) : (() => { throw new Error('점수: 0 이상 숫자'); })());
   return withLock_(() => {
@@ -220,7 +226,7 @@ function saveMatch(code, g, id, v) {
   });
 }
 function clearMatch(code, g, id) {
-  teacher_(code); g = Number(g);
+  staff_(code); g = Number(g);
   return withLock_(() => {
     const all = table_('match');
     if ((id === 'R1-1' || id === 'R1-2') && all.some(r => Number(r['학년']) === g && (r['경기'] === 'P34' || r['경기'] === 'F'))) throw new Error('12월 22일 경기 결과 먼저 삭제');
