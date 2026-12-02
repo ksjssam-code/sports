@@ -239,12 +239,12 @@ async function refresh(silent){try{D=await call('getData',code);if(!STAFF())init
 /* 대표: 우리 반 조 편성 */
 function myMatches(){
   const {o,P,get}=bracket(D.g);const c=curC();
-  if(!o)return `<div class="card next"><h3>우리 반 경기 일정</h3><p class="muted" style="margin:0">12월 8일 1라운드 · 대진 추첨 후 상대 반·경기 순서 결정 ${dday()?`<span class="dday">${dday()}</span>`:''}</p></div>`;
+  if(!o)return `<div class="card next"><h3>${CAP()?c+'반':'우리 반'} 경기 일정</h3><p class="muted" style="margin:0">12월 8일 1라운드 · 대진 추첨 후 상대 반·경기 순서 결정 ${dday()?`<span class="dday">${dday()}</span>`:''}</p></div>`;
   const rows=['R1-1','R1-2','P34','F'].filter(id=>P[id]&&P[id].includes(c)).map(id=>{const m=get(id)||{},w=winner(m),opp=P[id][0]===c?P[id][1]:P[id][0];
     return `<li><b>${MLABEL[id]}</b> — vs ${opp}반${w?(w===c?' · <b style="color:var(--court)">승리</b>':' · 패배'):''}</li>`}).join('');
   const r1=['R1-1','R1-2'].find(id=>P[id].includes(c)),m1=get(r1),w1=m1&&winner(m1);
   const next=!P.F?`<li class="muted">12월 22일: ${w1?(w1===c?'결승 진출!':'3·4위전'):'8일 결과에 따라 결승 또는 3·4위전'}</li>`:'';
-  return `<div class="card next"><div class="flex" style="justify-content:space-between"><h3 style="margin:0">우리 반 경기 일정</h3>${dday()?`<span class="dday">${dday()}</span>`:''}</div><ul style="margin:8px 0 0;padding-left:20px">${rows}${next}</ul></div>`;
+  return `<div class="card next"><div class="flex" style="justify-content:space-between"><h3 style="margin:0">${CAP()?c+'반':'우리 반'} 경기 일정</h3>${dday()?`<span class="dday">${dday()}</span>`:''}</div><ul style="margin:8px 0 0;padding-left:20px">${rows}${next}</ul></div>`;
 }
 function teamView(){
   const C=curC(),L=curLocked(),R=D.rules[D.g],S=D.roster.filter(r=>Number(r['반'])===C);
