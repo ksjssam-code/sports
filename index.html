@@ -187,7 +187,9 @@ function guideSections(r,pub){return [
   <li>실내화 착용, 손목·손가락 준비운동 필수. 안경 쓴 학생은 고정 밴드 권장.</li></ul>`]
 ];}
 function guideHTML(R,pub){
-  const r=R||{'출전인원':6,'여학생최소':1,'남학생최대':5,'파워최대':4},S=guideSections(r,pub);
+  const r=R||{'출전인원':6,'여학생최소':1,'남학생최대':5,'파워최대':4},G={};guideSections(r,pub).forEach(x=>G[x[0]]=x[2]);
+  const hr='<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">';
+  const S=[['schedule','일정·시간표',G.schedule+hr+G.time],['play','경기 방법',G.play+hr+G.rule+hr+G.safe],['score','점수·동점',G.score],['team','조 편성',G.team]];
   if(!S.some(x=>x[0]===gsec))gsec=S[0][0];
   return `<div class="guide"><div class="tabs subtabs" role="tablist">${S.map(x=>`<button role="tab" data-g="${x[0]}" aria-selected="${gsec===x[0]}">${x[1]}</button>`).join('')}</div><div class="card">${S.find(x=>x[0]===gsec)[2]}</div></div>`;
 }
