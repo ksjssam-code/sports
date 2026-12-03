@@ -124,11 +124,14 @@ function getData(code) {
 /* ---------- 조 편성 ---------- */
 function validate_(students, assign, R) {
   const errs = [], by = {}; assign.forEach(x => by[x.n] = x);
-  const miss = students.filter(s => !by[s['번호']] || !by[s['번호']].team);
+  const miss = students.filter(s => { const x = by[s['번호']]; return !x || (!x.team && x.role !== '결시'); });
   if (miss.length) errs.push('조 미배정: ' + miss.map(s => s['이름']).join(', '));
-  const girls = students.filter(s => s['성별'] === '여').length, boys = students.filter(s => s['성별'] === '남').length;
-  const minF = Math.min(R['여학생최소'], Math.floor(girls / 2));
-  const T = { A: [], B: [] }; students.forEach(s => { const x = by[s['번호']]; if (x && T[x.team]) T[x.team].push({ s: s, role: x.role }); });
+  const pres = students.filter(s => by[s['번호']] && by[s['번호']].role !== '결시');
+  const girls = pres.filter(s => s['성별'] === '여').length;
+  const minF = Math.min(R['여학생최소'], girls);
+  // A·B 겸임(AB) 학생은 두 조 모두 출전으로 계산
+  const T = { A: [], B: [] };
+  pres.forEach(s => { const x = by[s['번호']]; ['A', 'B'].forEach(t => { if (x.team === t || x.team === 'AB') T[t].push({ s: s, role: x.team === 'AB' ? '출전' : x.role }); }); });
   if (Math.abs(T.A.length - T.B.length) > 1) errs.push('A조·B조 인원 차이 1명 이하');
   ['A', 'B'].forEach(t => {
     const st = T[t].filter(x => x.role === '출전'), need = Math.min(R['출전인원'], T[t].length);
@@ -155,7 +158,11 @@ function saveTeam(code, repName, assign, cls) {
   if (!repName) throw new Error('이름 입력 필요');
   return withLock_(() => {
     const students = table_('roster').filter(r => Number(r['학년']) === a.g && Number(r['반']) === a.c);
-    const clean = (assign || []).map(x => ({ n: Number(x.n), team: x.team === 'A' || x.team === 'B' ? x.team : '', role: x.role === '예비' ? '예비' : '출전' }));
+    const clean = (assign || []).map(x => {
+      const role = x.role === '결시' ? '결시' : x.role === '예비' ? '예비' : '출전';
+      const team = role === '결시' ? '' : (['A', 'B', 'AB'].indexOf(x.team) >= 0 ? x.team : '');
+      return { n: Number(x.n), team: team, role: team === 'AB' ? '출전' : role };
+    });
     const errs = validate_(students, clean, rules_()[a.g]);
     if (errs.length) throw new Error(errs.join('\n'));
     const by = {}; clean.forEach(x => by[x.n] = x); const t = now_();
