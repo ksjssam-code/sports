@@ -33,7 +33,8 @@ h2{font-size:20px;margin:0 0 10px}h3{font-size:16px;margin:0 0 8px}
 .tag.f{background:#fde2ec;color:#9b1647}.tag.m{background:#e3ecfb;color:#1f4a8f}.tag.p{background:#fff0e4;color:#a2400a}.tag.s{background:#e6f5ec;color:#16653a}.tag.q{background:#fff4c2}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-width:48px}
-.seg button.on.A{background:var(--a);color:#fff}.seg button.on.X{background:#777;color:#fff}.seg button.on.B{background:var(--b);color:#fff}
+.seg button.on.A{background:var(--a);color:#fff}
+table.ab td,table.ab th{border:1px solid var(--line);text-align:center;padding:6px 6px;white-space:nowrap}table.ab .lb{background:#faf8f5;font-weight:600;color:var(--muted)}table.ab th.ta{color:var(--a)}table.ab th.tb{color:var(--b)}table.ab tr.res td{background:#fbfbfa;color:var(--muted)}table.ab tr.sum td{font-size:12px;color:var(--muted);background:#faf8f5}.tn{font-weight:600}.tg{font-size:10px;margin-left:3px;padding:0 4px;border-radius:6px;vertical-align:1px}.tg.f{background:#fde2ec;color:#9b1647}.tg.p{background:#fff0e4;color:#a2400a}.tg.s{background:#e6f5ec;color:#16653a}table.cmp{font-size:13px}.seg button.on.X{background:#777;color:#fff}.seg button.on.B{background:var(--b);color:#fff}
 .role.on{background:var(--navy);color:#fff}.role.res{background:#eee;color:var(--muted)}
 .team{border-top:5px solid var(--a)}.team.B{border-top-color:var(--b)}
 .big{font-size:30px;font-weight:800;line-height:1.1}
@@ -144,6 +145,29 @@ function validate(students,R){
   return{errs,info};
 }
 const nmx=y=>esc(y.s['이름'])+(y.both?'<sup title="A·B조 겸임">★</sup>':'');
+const cellN=y=>y?`<span class="tn">${esc(y.s['이름'])}${y.both?'★':''}</span>${y.s['성별']==='여'?'<span class="tg f">여</span>':''}${y.s['클럽']==='파워스포츠'?'<span class="tg p">파</span>':'<span class="tg s">셔</span>'}`:'';
+function infoFor(S,rows,R){const keep=assign;assign={};rows.forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']});const v=validate(S,R);assign=keep;return v}
+function abTable(info){
+  const A=info.A,B=info.B,ra=A.all.filter(y=>y.role==='예비'),rb=B.all.filter(y=>y.role==='예비');
+  const n=Math.max(A.st.length,B.st.length),m=Math.max(ra.length,rb.length);let rows='';
+  for(let i=0;i<n;i++)rows+=`<tr><td class="lb">출전 ${i+1}</td><td>${cellN(A.st[i])}</td><td>${cellN(B.st[i])}</td></tr>`;
+  for(let i=0;i<m;i++)rows+=`<tr class="res"><td class="lb">예비 ${i+1}</td><td>${cellN(ra[i])}</td><td>${cellN(rb[i])}</td></tr>`;
+  rows+=`<tr class="sum"><td class="lb">출전 구성</td><td>여 ${A.f} · 남 ${A.m} · 파 ${A.p}</td><td>여 ${B.f} · 남 ${B.m} · 파 ${B.p}</td></tr>`;
+  if(info.absent.length)rows+=`<tr class="res"><td class="lb">결시</td><td colspan="2">${info.absent.map(s=>esc(s['이름'])).join(', ')}</td></tr>`;
+  return `<div class="scroll"><table class="ab"><tr><th style="width:84px">구분</th><th class="ta">A조</th><th class="tb">B조</th></tr>${rows}</table></div>`;
+}
+function gradeCompare(g,R){
+  const C=[1,2,3,4].map(c=>{const S=D.roster.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c),rows=(D.team||[]).filter(r=>Number(r['학년'])===g&&Number(r['반'])===c);return {c,sub:rows.length>0,...infoFor(S,rows,R).info}});
+  const n=Math.max(1,...C.flatMap(x=>[x.A.st.length,x.B.st.length])),m=Math.max(0,...C.flatMap(x=>[x.A.all.length-x.A.st.length,x.B.all.length-x.B.st.length]));
+  const res=(x,t)=>x[t].all.filter(y=>y.role==='예비');
+  let body='';
+  for(let i=0;i<n;i++)body+=`<tr><td class="lb">출전 ${i+1}</td>${C.map(x=>`<td>${cellN(x.A.st[i])}</td><td>${cellN(x.B.st[i])}</td>`).join('')}</tr>`;
+  for(let i=0;i<m;i++)body+=`<tr class="res"><td class="lb">예비 ${i+1}</td>${C.map(x=>`<td>${cellN(res(x,'A')[i])}</td><td>${cellN(res(x,'B')[i])}</td>`).join('')}</tr>`;
+  body+=`<tr class="sum"><td class="lb">출전 구성</td>${C.map(x=>['A','B'].map(t=>`<td>여${x[t].f} 남${x[t].m} 파${x[t].p}</td>`).join('')).join('')}</tr>`;
+  body+=`<tr class="res"><td class="lb">결시</td>${C.map(x=>`<td colspan="2">${x.absent.map(s=>esc(s['이름'])).join(', ')}</td>`).join('')}</tr>`;
+  return `<div class="card"><h3>${g}학년 반별 조 편성 비교표</h3><p class="muted" style="margin:0 0 8px">★ A·B조 겸임 · 여: 여학생 · 파: 파워스포츠 · 셔: 셔틀콕 · 미제출 반은 빈칸</p>
+  <div class="scroll"><table class="ab cmp"><tr><th rowspan="2" style="width:84px">구분</th>${C.map(x=>`<th colspan="2">${x.c}반${x.sub?'':' (미제출)'}</th>`).join('')}</tr><tr>${C.map(()=>'<th class="ta">A조</th><th class="tb">B조</th>').join('')}</tr>${body}</table></div></div>`;
+}
 const tags=s=>`<span class="tag ${s['성별']==='여'?'f':s['성별']==='남'?'m':'q'}">${s['성별']==='?'?'성별?':esc(s['성별'])}</span><span class="tag ${s['클럽']==='파워스포츠'?'p':'s'}">${s['클럽']==='파워스포츠'?'파워':'셔틀'}</span>`;
 const ruleText=R=>`조마다 출전 <b>${R['출전인원']}명</b> · 출전 여학생 <b>${R['여학생최소']}명 이상</b> · 출전 남학생 <b>${R['남학생최대']}명 이하</b> · 출전 파워스포츠 <b>${R['파워최대']}명 이하</b> · 나머지는 예비`;
 
@@ -251,11 +275,13 @@ function teamView(){
   const C=curC(),L=curLocked(),R=D.rules[D.g],S=D.roster.filter(r=>Number(r['반'])===C);
   const saved=(D.team||[]).find(r=>Number(r['반'])===C);const {errs,info}=validate(S,R);
   const pick=CAP()?`<div class="card"><div class="flex" style="justify-content:space-between"><b>${D.g}학년 ${esc(D.title)} · 반 선택</b><div class="seg">${[1,2,3,4].map(c=>{const sub=(D.team||[]).some(r=>Number(r['반'])===c),lk=((D.classes||[]).find(x=>x.c===c)||{}).locked;return `<button data-cc="${c}" class="${c===C?'on A':''}">${c}반${lk?' 🔒':sub?' ✓':''}</button>`}).join('')}</div></div><p class="muted" style="margin:6px 0 0">✓ 제출 · 🔒 마감 · 반을 바꾸면 저장하지 않은 편성은 사라짐</p></div>`:'';
-  let h=pick+myMatches()+`<div class="card"><h2>${D.g}학년 ${C}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
+  const cmpBox=CAP()?`<details class="card"><summary style="cursor:pointer;font-weight:600">${D.g}학년 반별 조 편성 비교표 보기</summary><div style="margin-top:10px">${gradeCompare(D.g,R).replace('<div class="card">','<div>')}</div></details>`:'';
+  let h=pick+cmpBox+myMatches()+`<div class="card"><h2>${D.g}학년 ${C}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
   <p style="margin:8px 0 0">${L?'<span class="badge lock">마감됨</span>':saved?`<span class="badge done">제출됨 · ${esc(saved['제출시각'])} · ${esc(saved['대표'])}</span>`:'<span class="badge none">아직 제출 안 함</span>'}</p></div>
   <div class="grid">${['A','B'].map(t=>{const x=info[t];return `<div class="card team ${t}"><h3>${t}조</h3><div class="big">${x.st.length}<span class="muted" style="font-size:16px"> / ${x.need}명 출전</span></div>
    <div class="stat"><span>출전 여 ${x.f} · 남 ${x.m}</span><span>파워 ${x.p} · 셔틀 ${x.st.length-x.p}</span><span>예비 ${x.all.length-x.st.length}</span></div>
-   <div class="names"><b>출전</b> ${x.st.map(nmx).join(', ')||'-'}</div><div class="names muted"><b>예비</b> ${x.all.filter(y=>y.role==='예비').map(nmx).join(', ')||'-'}</div></div>`}).join('')}</div>
+   </div>`}).join('')}</div>
+  <div class="card"><h3>${C}반 조 명단</h3>${abTable(info)}</div>
   ${info.both.length||info.absent.length?`<div class="card"><div class="names">★ <b>A·B조 겸임</b>(두 경기 모두 출전): ${info.both.map(s=>esc(s['이름'])).join(', ')||'-'}</div><div class="names muted"><b>결시</b>: ${info.absent.map(s=>esc(s['이름'])).join(', ')||'-'}</div></div>`:''}
   <div class="card"><h3>반 학생 ${S.length}명 — 조·출전/예비 선택</h3>
   ${S.map(s=>{const a=assign[s['번호']]||{};return `<div class="row"><span class="muted" style="width:26px">${esc(s['번호'])}</span><span class="nm">${esc(s['이름'])}</span>${tags(s)}
@@ -289,13 +315,13 @@ function rosterView(){
 function statusView(){
   const g=grade,R=D.rules[g];
   const done=[1,2,3,4].filter(c=>D.team.some(r=>Number(r['학년'])===g&&Number(r['반'])===c)).length,locked=(D.classes||[]).filter(x=>x.g===g&&x.locked).length;
-  $('#pane').innerHTML=`<div class="card flex" style="justify-content:space-between"><div><b>${g}학년 제출 ${done}/4반 · 마감 ${locked}/4반</b><div class="muted">규칙: ${ruleText(R)} · 30초마다 자동 새로고침</div></div><button id="cp">제출 명단 복사</button></div><div class="grid">${[1,2,3,4].map(c=>{
+  $('#pane').innerHTML=`<div class="card flex" style="justify-content:space-between"><div><b>${g}학년 제출 ${done}/4반 · 마감 ${locked}/4반</b><div class="muted">규칙: ${ruleText(R)} · 30초마다 자동 새로고침</div></div><button id="cp">제출 명단 복사</button></div>${gradeCompare(g,R)}<div class="grid">${[1,2,3,4].map(c=>{
     const S=D.roster.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c),rows=D.team.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c);
     const cl=(D.classes||[]).find(x=>x.g===g&&x.c===c)||{};assign={};rows.forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']});
     const {errs,info}=validate(S,R);const sub=rows[0];
     const list=t=>{const x=info[t];return `<div class="names"><b style="color:var(--${t.toLowerCase()})">${t}조 출전 ${x.st.length}</b> (여 ${x.f}·남 ${x.m}·파워 ${x.p}) ${x.st.map(nmx).join(', ')||'-'}</div><div class="names muted">예비: ${x.all.filter(y=>y.role==='예비').map(nmx).join(', ')||'-'}</div>`};
     return `<div class="card"><div class="flex" style="justify-content:space-between"><h3 style="margin:0">${c}반 · ${S.length}명</h3>${cl.locked?'<span class="badge lock">마감</span>':sub?'<span class="badge done">제출</span>':'<span class="badge none">미제출</span>'}</div>
-     ${sub?`<p class="muted" style="margin:4px 0 8px">${esc(sub['대표'])} · ${esc(sub['제출시각'])}</p>${list('A')}${list('B')}${info.absent.length?`<div class="names muted">결시: ${info.absent.map(s=>esc(s['이름'])).join(', ')}</div>`:''}${errs.length?`<ul class="errs">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="okmsg">규칙 확인 완료</p>'}`:'<p class="muted">미제출</p>'}
+     ${sub?`<p class="muted" style="margin:4px 0 8px">${esc(sub['대표'])} · ${esc(sub['제출시각'])}</p>${abTable(info)}${errs.length?`<ul class="errs">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="okmsg">규칙 확인 완료</p>'}`:'<p class="muted">미제출</p>'}
      ${ADMIN()?`<button style="margin-top:8px" data-lock="${c}" data-v="${cl.locked?0:1}">${cl.locked?'마감 풀기':'마감하기'}</button>`:''}</div>`}).join('')}</div>`;
   assign={};
   $('#cp').addEventListener('click',async()=>{
