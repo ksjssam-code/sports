@@ -145,13 +145,13 @@ function validate(students,R){
   return{errs,info};
 }
 const nmx=y=>esc(y.s['이름'])+(y.both?'<sup title="A·B조 겸임">★</sup>':'');
-const SEVEN={2:true},resLb=(g,i)=>`예비 ${i+1}`+(SEVEN[g]&&i===0?'<div class="muted" style="font-size:11px">7:7 시 출전</div>':'');
+const SEVEN={2:true},resLb=(g,i)=>`예비 ${i+1}`,stLb=(g,i)=>SEVEN[g]&&i===6?'7번째 선수<div class="muted" style="font-size:11px">7:7 시 출전</div>':`출전 ${i+1}`;
 const cellN=y=>y?`<span class="tn">${esc(y.s['이름'])}${y.both?'★':''}</span>${y.s['성별']==='여'?'<span class="tg f">여</span>':''}${y.s['클럽']==='파워스포츠'?'<span class="tg p">파</span>':'<span class="tg s">셔</span>'}`:'';
 function infoFor(S,rows,R){const keep=assign;assign={};rows.forEach(r=>assign[r['번호']]={team:r['조'],role:r['역할']});const v=validate(S,R);assign=keep;return v}
 function abTable(info,g){
   const A=info.A,B=info.B,ra=A.all.filter(y=>y.role==='예비'),rb=B.all.filter(y=>y.role==='예비');
   const n=Math.max(A.st.length,B.st.length),m=Math.max(ra.length,rb.length);let rows='';
-  for(let i=0;i<n;i++)rows+=`<tr><td class="lb">출전 ${i+1}</td><td>${cellN(A.st[i])}</td><td>${cellN(B.st[i])}</td></tr>`;
+  for(let i=0;i<n;i++)rows+=`<tr><td class="lb">${stLb(g,i)}</td><td>${cellN(A.st[i])}</td><td>${cellN(B.st[i])}</td></tr>`;
   for(let i=0;i<m;i++)rows+=`<tr class="res"><td class="lb">${resLb(g,i)}</td><td>${cellN(ra[i])}</td><td>${cellN(rb[i])}</td></tr>`;
   rows+=`<tr class="sum"><td class="lb">출전 구성</td><td>여 ${A.f} · 남 ${A.m} · 파 ${A.p}</td><td>여 ${B.f} · 남 ${B.m} · 파 ${B.p}</td></tr>`;
   if(info.absent.length)rows+=`<tr class="res"><td class="lb">결시</td><td colspan="2">${info.absent.map(s=>esc(s['이름'])).join(', ')}</td></tr>`;
@@ -162,7 +162,7 @@ function gradeCompare(g,R){
   const n=Math.max(1,...C.flatMap(x=>[x.A.st.length,x.B.st.length])),m=Math.max(0,...C.flatMap(x=>[x.A.all.length-x.A.st.length,x.B.all.length-x.B.st.length]));
   const res=(x,t)=>x[t].all.filter(y=>y.role==='예비');
   let body='';
-  for(let i=0;i<n;i++)body+=`<tr><td class="lb">출전 ${i+1}</td>${C.map(x=>`<td>${cellN(x.A.st[i])}</td><td>${cellN(x.B.st[i])}</td>`).join('')}</tr>`;
+  for(let i=0;i<n;i++)body+=`<tr><td class="lb">${stLb(g,i)}</td>${C.map(x=>`<td>${cellN(x.A.st[i])}</td><td>${cellN(x.B.st[i])}</td>`).join('')}</tr>`;
   for(let i=0;i<m;i++)body+=`<tr class="res"><td class="lb">${resLb(g,i)}</td>${C.map(x=>`<td>${cellN(res(x,'A')[i])}</td><td>${cellN(res(x,'B')[i])}</td>`).join('')}</tr>`;
   body+=`<tr class="sum"><td class="lb">출전 구성</td>${C.map(x=>['A','B'].map(t=>`<td>여${x[t].f} 남${x[t].m} 파${x[t].p}</td>`).join('')).join('')}</tr>`;
   body+=`<tr class="res"><td class="lb">결시</td>${C.map(x=>`<td colspan="2">${x.absent.map(s=>esc(s['이름'])).join(', ')}</td>`).join('')}</tr>`;
@@ -187,7 +187,7 @@ function guideSections(r,pub){return [
   <table><tr><th>시간</th><th>순서</th><th>내용</th></tr>${TL('1경기','2경기').map(x=>`<tr><td style="white-space:nowrap"><b>${x[0]}</b></td><td style="white-space:nowrap">${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</table>
   <ul><li><b>한 경기 15분</b>: 전반 7분 + 코트 체인지 1분 + 후반 7분</li><li>코트 체인지: 같은 코트에서 <b>네트 반대편으로 자리 교체</b></li><li>A조 1번 코트, B조 2번 코트 <b>동시 경기</b></li></ul>`],
  ['play','경기 방식',`<h3>경기 방식</h3><div class="court"><div><b>1번 코트</b>A조 vs A조<div class="net"></div>6 : 6 <small>또는</small> 7 : 7</div><div><b>2번 코트</b>B조 vs B조<div class="net"></div>6 : 6 <small>또는</small> 7 : 7</div></div>
-  <ul><li>반별 A조·B조 편성, A조끼리·B조끼리 동시 경기</li><li>조별 코트 인원 <b>6명</b>(앞줄 3, 뒷줄 3), 나머지 예비</li><li><b>2학년: 6:6 또는 7:7 선택</b> · 7:7 경기 시 각 조 <b>예비 1번</b>이 7번째 선수로 출전 · 예비가 없는 조와의 경기는 6:6 · 담당 강사 선생님이 현장 결정</li><li>서브권 획득 시 <b>시계 방향 한 칸</b> 로테이션 · 예비 선수는 서브 차례에 한 명씩 교대 입장</li><li>조 인원 5명인 반과의 경기: <b>5:5 경기</b></li><li>쉬는 반: 휴식·응원 구역에서 응원, 반별 1명 점수 기록 보조</li></ul>`],
+  <ul><li>반별 A조·B조 편성, A조끼리·B조끼리 동시 경기</li><li>조별 코트 인원 <b>6명</b>(앞줄 3, 뒷줄 3), 나머지 예비</li><li><b>2학년: 6:6 또는 7:7 선택</b> · 조별 출전 7명 제출, 7:7 경기 시 <b>7번째 선수</b>까지 출전 · 인원이 적은 조와의 경기는 적은 쪽 인원에 맞춤 · 담당 강사 선생님이 현장 결정</li><li>서브권 획득 시 <b>시계 방향 한 칸</b> 로테이션 · 예비 선수는 서브 차례에 한 명씩 교대 입장</li><li>조 인원 5명인 반과의 경기: <b>5:5 경기</b></li><li>쉬는 반: 휴식·응원 구역에서 응원, 반별 1명 점수 기록 보조</li></ul>`],
  ['rule','경기 규칙',`<h3>경기 규칙</h3><ol>
   <li>우리 편 <b>5번 이내</b> 터치 후 넘기기</li>
   <li>넘기기 전 <b>우리 편 2명 이상</b> 터치(서브 리시브 포함)</li>
