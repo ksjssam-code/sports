@@ -259,14 +259,14 @@ function initAssign(){assign={};if(D.role==='rep'||CAP())(D.team||[]).filter(r=>
 function render(){
   $('#out').hidden=false;
   $('#who').textContent=ADMIN()?'선생님':D.role==='coach'?'지도교사':CAP()?`${D.g}학년 ${D.title}`:`${D.g}학년 ${D.c}반 대표`;
-  const T=ADMIN()?[['status','조 편성 현황'],['bracket','대진·결과'],['guide','대회 안내'],['setting','규칙·접속코드']]:D.role==='coach'?[['status','조 편성 현황'],['bracket','대진·결과'],['guide','대회 안내']]:CAP()?[['team','반별 조 편성'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']]:[['team','우리 반 조 편성'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']];
+  const T=ADMIN()?[['status','조 편성 현황'],['bracket','대진·결과'],['guide','대회 안내'],['setting','규칙·접속코드']]:D.role==='coach'?[['status','조 편성 현황'],['bracket','대진·결과'],['guide','대회 안내']]:CAP()?[['team','반별 조 편성'],['overview','전체 조 명단'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']]:[['team','우리 반 조 편성'],['bracket','대진·결과'],['guide','대회 안내'],['roster','반별 전체 명단']];
   let h=`<div class="tabs" role="tablist">${T.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join('')}`;
   if(STAFF())h+=`<span style="flex:1"></span><div class="seg">${[2,3].map(g=>`<button data-grade="${g}" class="${grade===g?'on A':''}">${g}학년</button>`).join('')}</div><button id="rf">새로고침</button>`;
   h+='</div><div id="pane"></div>';app.innerHTML=h;
   app.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
   app.querySelectorAll('[data-grade]').forEach(b=>b.addEventListener('click',()=>{grade=Number(b.dataset.grade);render()}));
   const rf=$('#rf');if(rf)rf.addEventListener('click',refresh);
-  ({team:teamView,roster:rosterView,bracket:bracketView,status:statusView,setting:settingView,guide:guideView})[tab]();
+  ({team:teamView,overview:overviewView,roster:rosterView,bracket:bracketView,status:statusView,setting:settingView,guide:guideView})[tab]();
   clearInterval(timer);if(STAFF()&&tab!=='setting'&&tab!=='guide')timer=setInterval(()=>{if(!busy&&!document.querySelector('#pane input:focus'))refresh(true)},30000);
 }
 async function refresh(silent){try{D=await call('getData',code);if(!STAFF())initAssign();render();if(silent!==true)toast('새로고침 완료')}catch(e){if(silent!==true)toast(e.message||String(e),true)}}
@@ -285,7 +285,7 @@ function teamView(){
   const C=curC(),L=curLocked(),R=D.rules[D.g],S=D.roster.filter(r=>Number(r['반'])===C);
   const saved=(D.team||[]).find(r=>Number(r['반'])===C);const {errs,info}=validate(S,R);
   const pick=CAP()?`<div class="card"><div class="flex" style="justify-content:space-between"><b>${D.g}학년 ${esc(D.title)} · 반 선택</b><div class="seg">${[1,2,3,4].map(c=>{const sub=(D.team||[]).some(r=>Number(r['반'])===c),lk=((D.classes||[]).find(x=>x.c===c)||{}).locked;return `<button data-cc="${c}" class="${c===C?'on A':''}">${c}반${lk?' 🔒':sub?' ✓':''}</button>`}).join('')}</div></div><p class="muted" style="margin:6px 0 0">✓ 제출 · 🔒 마감 · 반을 바꾸면 저장하지 않은 편성은 사라짐</p></div>`:'';
-  const cmpBox=CAP()?`<details class="card"><summary style="cursor:pointer;font-weight:600">${D.g}학년 반별 조 편성 비교표 보기</summary><div style="margin-top:10px">${gradeCompare(D.g,R).replace('class="card cmpbox"','class="cmpbox"')}</div></details>`:'';
+  const cmpBox='';
   let h=pick+cmpBox+myMatches()+`<div class="card"><h2>${D.g}학년 ${C}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
   <p style="margin:8px 0 0">${L?'<span class="badge lock">마감됨</span>':saved?`<span class="badge done">제출됨 · ${esc(saved['제출시각'])} · ${esc(saved['대표'])}</span>`:'<span class="badge none">아직 제출 안 함</span>'}</p></div>
   <div class="grid">${['A','B'].map(t=>{const x=info[t];return `<div class="card team ${t}"><h3>${t}조</h3><div class="big">${x.st.length}<span class="muted" style="font-size:16px"> / ${x.need}명 출전</span></div>
@@ -315,6 +315,7 @@ function teamView(){
 }
 
 /* 대표: 반별 전체 명단 (조 편성은 비공개) */
+function overviewView(){$('#pane').innerHTML=gradeCompare(D.g,D.rules[D.g])+'<p class="muted">제출된 조 편성 기준 · 위 버튼으로 전체 / A조만 / B조만 보기</p>'}
 function rosterView(){
   const g=D.g;$('#pane').innerHTML=`<p class="muted">${g}학년 반별 참가 명단</p><div class="grid">${[1,2,3,4].map(c=>{const S=D.roster.filter(r=>Number(r['반'])===c);
     const f=S.filter(s=>s['성별']==='여').length,m=S.filter(s=>s['성별']==='남').length;
