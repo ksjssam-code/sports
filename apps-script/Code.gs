@@ -16,6 +16,7 @@ const HEAD = {
 };
 const RULE_KEYS = ['출전인원', '여학생최소', '남학생최대', '파워최대'];
 const RULE_DEFAULT = { '출전인원': 6, '여학생최소': 1, '남학생최대': 5, '파워최대': 4 };
+const ST_MIN = 5; // 조별 최소 출전 인원 (최대는 규칙 [출전인원])
 const MATCHES = ['R1-1', 'R1-2', 'P34', 'F'];
 
 function setup() {
@@ -131,13 +132,13 @@ function validate_(students, assign, R) {
   const minF = Math.min(R['여학생최소'], girls);
   // A·B 겸임(AB) 학생은 두 조 모두 출전으로 계산
   const T = { A: [], B: [] };
-  pres.forEach(s => { const x = by[s['번호']]; ['A', 'B'].forEach(t => { if (x.team === t || x.team === 'AB') T[t].push({ s: s, role: x.team === 'AB' ? '출전' : x.role }); }); });
+  pres.forEach(s => { const x = by[s['번호']]; ['A', 'B'].forEach(t => { if (x.team === t || x.team === 'AB') T[t].push({ s: s, role: x.team === 'AB' ? ((x.role === '출전' || x.role === t + '출전') ? '출전' : '예비') : x.role }); }); });
   if (Math.abs(T.A.length - T.B.length) > 1) errs.push('A조·B조 인원 차이 1명 이하');
   ['A', 'B'].forEach(t => {
-    const st = T[t].filter(x => x.role === '출전'), need = Math.min(R['출전인원'], T[t].length);
-    if (st.length !== need) errs.push(t + '조 출전 ' + need + '명 필요 (현재 ' + st.length + '명)');
+    const st = T[t].filter(x => x.role === '출전'), lo = Math.min(ST_MIN, T[t].length), hi = Math.min(R['출전인원'], T[t].length);
+    if (st.length < lo || st.length > hi) errs.push(t + '조 출전 ' + (lo === hi ? hi : lo + '~' + hi) + '명 필요 (현재 ' + st.length + '명)');
     const f = st.filter(x => x.s['성별'] === '여').length, m = st.filter(x => x.s['성별'] === '남').length, p = st.filter(x => x.s['클럽'] === '파워스포츠').length;
-    const tf = T[t].filter(x => x.s['성별'] !== '남').length, maxM = Math.max(R['남학생최대'], need - tf);
+    const tf = T[t].filter(x => x.s['성별'] !== '남').length, maxM = Math.max(R['남학생최대'], st.length - tf);
     if (f < minF) errs.push(t + '조 출전 여학생 ' + minF + '명 이상 (현재 ' + f + '명)');
     if (m > maxM) errs.push(t + '조 출전 남학생 ' + maxM + '명 이하 (현재 ' + m + '명)');
     if (p > R['파워최대']) errs.push(t + '조 출전 파워스포츠 ' + R['파워최대'] + '명 이하 (현재 ' + p + '명)');
@@ -161,7 +162,8 @@ function saveTeam(code, repName, assign, cls) {
     const clean = (assign || []).map(x => {
       const role = x.role === '결시' ? '결시' : x.role === '예비' ? '예비' : '출전';
       const team = role === '결시' ? '' : (['A', 'B', 'AB'].indexOf(x.team) >= 0 ? x.team : '');
-      return { n: Number(x.n), team: team, role: team === 'AB' ? '출전' : role };
+      const abr = ['A출전', 'B출전'].indexOf(x.role) >= 0 ? x.role : '출전';
+      return { n: Number(x.n), team: team, role: team === 'AB' ? abr : role };
     });
     const errs = validate_(students, clean, rules_()[a.g]);
     if (errs.length) throw new Error(errs.join('\n'));
@@ -181,8 +183,8 @@ function setRules(code, g, r) {
   teacher_(code); g = Number(g);
   if (g !== 2 && g !== 3) throw new Error('학년 확인 필요');
   const v = {}; RULE_KEYS.forEach(k => v[k] = Number(r[k]));
-  if (!(v['출전인원'] >= 3 && v['출전인원'] <= 9) || RULE_KEYS.some(k => !(v[k] >= 0 && v[k] <= v['출전인원'] && Math.floor(v[k]) === v[k]))) throw new Error('규칙 숫자 확인 필요');
-  if (v['여학생최소'] + v['남학생최대'] < v['출전인원']) throw new Error('여학생 최소 + 남학생 최대 ≥ 출전 인원 필요');
+  if (!(v['출전인원'] >= ST_MIN && v['출전인원'] <= 9) || RULE_KEYS.some(k => !(v[k] >= 0 && v[k] <= v['출전인원'] && Math.floor(v[k]) === v[k]))) throw new Error('규칙 숫자 확인 필요');
+  if (v['출전인원'] < ST_MIN || v['여학생최소'] + v['남학생최대'] < ST_MIN) throw new Error('출전 최대 ≥ 5, 여학생 최소 + 남학생 최대 ≥ 5 필요');
   return withLock_(() => {
     const all = rules_(); all[g] = v;
     write_('rule', [2, 3].map(x => Object.assign({ '학년': x }, all[x])));
