@@ -10,12 +10,13 @@ const HEAD = {
   roster: ['학년', '반', '번호', '이름', '성별', '클럽'],
   set: ['구분', '학년', '반', '접속코드', '마감'],
   rule: ['학년', '출전인원', '여학생최소', '남학생최대', '파워최대'],
-  team: ['학년', '반', '번호', '이름', '성별', '클럽', '조', '역할', '대표', '제출시각'],
+  team: ['학년', '반', '번호', '이름', '성별', '클럽', '조', '역할', '대표', '제출시각', '원반'],
   draw: ['학년', '①', '②', '③', '④'],
   match: ['학년', '경기', '반1', '반2', '반1_A', '반1_B', '반2_A', '반2_B', '반1_서브', '반2_서브', '입력시각']
 };
 const RULE_KEYS = ['출전인원', '여학생최소', '남학생최대', '파워최대'];
 const RULE_DEFAULT = { '출전인원': 6, '여학생최소': 1, '남학생최대': 5, '파워최대': 4 };
+const GUEST_G = [3]; // 다른 반 여학생 지원 출전 허용 학년
 const ST_MIN = 5; // 조별 최소 출전 인원 (최대는 규칙 [출전인원])
 const MATCHES = ['R1-1', 'R1-2', 'P34', 'F'];
 
@@ -115,7 +116,7 @@ function getData(code) {
     const mine = (r) => Number(r['학년']) === a.g && Number(r['반']) === a.c;
     // 같은 학년 반별 전체 명단은 공유, 조 편성은 자기 반 것만
     const grade = (r) => Number(r['학년']) === a.g;
-    Object.assign(out, { g: a.g, c: a.c, locked: a.locked, roster: roster.filter(grade).map(r => ({ '학년': r['학년'], '반': r['반'], '번호': r['번호'], '이름': r['이름'], '성별': r['성별'], '클럽': r['클럽'] })), team: team.filter(mine) });
+    Object.assign(out, { g: a.g, c: a.c, locked: a.locked, roster: roster.filter(grade).map(r => ({ '학년': r['학년'], '반': r['반'], '번호': r['번호'], '이름': r['이름'], '성별': r['성별'], '클럽': r['클럽'] })), team: team.filter(r => mine(r) || (grade(r) && Number(r['원반']) === a.c)) });
     out.rules = { [a.g]: out.rules[a.g] };
     out.draw = draw.filter(r => Number(r['학년']) === a.g); out.match = match.filter(r => Number(r['학년']) === a.g);
   }
@@ -124,15 +125,16 @@ function getData(code) {
 
 /* ---------- 조 편성 ---------- */
 function validate_(students, assign, R) {
-  const errs = [], by = {}; assign.forEach(x => by[x.n] = x);
-  const miss = students.filter(s => { const x = by[s['번호']]; return !x || (!x.team && x.role !== '결시'); });
+  // 학생 키: _k (자기 반 '번호', 지원 학생 'g원반-번호')
+  const errs = [], by = {}; assign.forEach(x => by[x.k] = x);
+  const miss = students.filter(s => { const x = by[s._k]; return !x || (!x.team && x.role !== '결시'); });
   if (miss.length) errs.push('조 미배정: ' + miss.map(s => s['이름']).join(', '));
-  const pres = students.filter(s => by[s['번호']] && by[s['번호']].role !== '결시');
+  const pres = students.filter(s => by[s._k] && by[s._k].role !== '결시');
   const girls = pres.filter(s => s['성별'] === '여').length;
   const minF = Math.min(R['여학생최소'], girls);
   // A·B 겸임(AB) 학생은 두 조 모두 출전으로 계산
   const T = { A: [], B: [] };
-  pres.forEach(s => { const x = by[s['번호']]; ['A', 'B'].forEach(t => { if (x.team === t || x.team === 'AB') T[t].push({ s: s, role: x.team === 'AB' ? ((x.role === '출전' || x.role === t + '출전') ? '출전' : '예비') : x.role }); }); });
+  pres.forEach(s => { const x = by[s._k]; ['A', 'B'].forEach(t => { if (x.team === t || x.team === 'AB') T[t].push({ s: s, role: x.team === 'AB' ? ((x.role === '출전' || x.role === t + '출전') ? '출전' : '예비') : x.role }); }); });
   if (Math.abs(T.A.length - T.B.length) > 1) errs.push('A조·B조 인원 차이 1명 이하');
   ['A', 'B'].forEach(t => {
     const st = T[t].filter(x => x.role === '출전'), lo = Math.min(ST_MIN, T[t].length), hi = Math.min(R['출전인원'], T[t].length);
@@ -145,7 +147,7 @@ function validate_(students, assign, R) {
   });
   return errs;
 }
-function saveTeam(code, repName, assign, cls) {
+function saveTeam(code, repName, assign, cls, guests) {
   const a = auth_(code);
   if (a.role === 'captain') {
     a.c = Number(cls);
@@ -157,19 +159,39 @@ function saveTeam(code, repName, assign, cls) {
   if (a.locked) throw new Error('마감된 반 · 수정 불가');
   repName = String(repName || '').trim().slice(0, 30);
   if (!repName) throw new Error('이름 입력 필요');
+  const cleanOne = x => {
+    const role = x.role === '결시' ? '결시' : x.role === '예비' ? '예비' : '출전';
+    const team = role === '결시' ? '' : (['A', 'B', 'AB'].indexOf(x.team) >= 0 ? x.team : '');
+    const abr = ['A출전', 'B출전'].indexOf(x.role) >= 0 ? x.role : '출전';
+    return { team: team, role: team === 'AB' ? abr : role };
+  };
   return withLock_(() => {
-    const students = table_('roster').filter(r => Number(r['학년']) === a.g && Number(r['반']) === a.c);
-    const clean = (assign || []).map(x => {
-      const role = x.role === '결시' ? '결시' : x.role === '예비' ? '예비' : '출전';
-      const team = role === '결시' ? '' : (['A', 'B', 'AB'].indexOf(x.team) >= 0 ? x.team : '');
-      const abr = ['A출전', 'B출전'].indexOf(x.role) >= 0 ? x.role : '출전';
-      return { n: Number(x.n), team: team, role: team === 'AB' ? abr : role };
+    const roster = table_('roster').filter(r => Number(r['학년']) === a.g), all = table_('team');
+    // 지원 학생(다른 반 여학생)
+    const gl = [];
+    (GUEST_G.indexOf(a.g) >= 0 ? (guests || []) : []).forEach(x => {
+      const c = Number(x.c), n = Number(x.n);
+      const s = roster.find(r => Number(r['반']) === c && Number(r['번호']) === n);
+      if (!s || c === a.c) throw new Error('지원 학생 확인 필요');
+      if (s['성별'] !== '여') throw new Error('지원 출전은 여학생만 가능');
+      if (gl.some(y => y.c === c && y.n === n)) return;
+      gl.push(Object.assign({ c: c, n: n, s: s, k: 'g' + c + '-' + n }, cleanOne(x)));
     });
+    // 다른 반에 지원 나간 우리 반 학생은 제외
+    const loaned = all.filter(r => Number(r['학년']) === a.g && Number(r['반']) !== a.c && Number(r['원반']) === a.c).map(r => Number(r['번호']));
+    const own = roster.filter(r => Number(r['반']) === a.c && loaned.indexOf(Number(r['번호'])) < 0);
+    const byN = {}; (assign || []).forEach(x => byN[Number(x.n)] = x);
+    const clean = own.map(s => Object.assign({ k: String(s['번호']) }, byN[Number(s['번호'])] ? cleanOne(byN[Number(s['번호'])]) : { team: '', role: '출전' }))
+      .concat(gl.map(x => ({ k: x.k, team: x.team, role: x.role })));
+    const students = own.map(s => Object.assign({ _k: String(s['번호']) }, s)).concat(gl.map(x => Object.assign({ _k: x.k }, x.s)));
     const errs = validate_(students, clean, rules_()[a.g]);
     if (errs.length) throw new Error(errs.join('\n'));
-    const by = {}; clean.forEach(x => by[x.n] = x); const t = now_();
-    const keep = table_('team').filter(r => !(Number(r['학년']) === a.g && Number(r['반']) === a.c));
-    students.forEach(s => keep.push(Object.assign({}, s, { '조': by[s['번호']].team, '역할': by[s['번호']].role, '대표': repName, '제출시각': t })));
+    const by = {}; clean.forEach(x => by[x.k] = x); const t = now_();
+    // 이 반 기존 편성 삭제 + 지원 학생은 원래 반·다른 반 편성에서 삭제(한 반에서만 출전)
+    const keep = all.filter(r => !(Number(r['학년']) === a.g && Number(r['반']) === a.c))
+      .filter(r => !(Number(r['학년']) === a.g && gl.some(x => Number(r['번호']) === x.n && (r['원반'] ? Number(r['원반']) === x.c : Number(r['반']) === x.c))));
+    own.forEach(s => keep.push(Object.assign({}, s, { '조': by[String(s['번호'])].team, '역할': by[String(s['번호'])].role, '대표': repName, '제출시각': t, '원반': '' })));
+    gl.forEach(x => keep.push(Object.assign({}, x.s, { '반': a.c, '조': x.team, '역할': x.role, '대표': repName, '제출시각': t, '원반': x.c })));
     keep.sort((x, y) => x['학년'] - y['학년'] || x['반'] - y['반'] || String(x['조']).localeCompare(y['조']) || x['번호'] - y['번호']);
     write_('team', keep);
     return getData(code);
