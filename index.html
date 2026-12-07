@@ -86,7 +86,7 @@ const STAFF=()=>D&&(D.role==='teacher'||D.role==='coach');
 const ADMIN=()=>D&&D.role==='teacher';
 const curC=()=>CAP()?ccls:D.c;
 const curLocked=()=>CAP()?!!((D.classes||[]).find(x=>x.c===ccls)||{}).locked:D.locked;
-const MLABEL={'R1-1':'12월 8일 1경기 · 1라운드','R1-2':'12월 8일 2경기 · 1라운드','P34':'12월 22일 1경기 · 3·4위전','F':'12월 22일 2경기 · 결승'};
+const MLABEL={'R1-1':'12월 8일 1라운드 · 1번 코트','R1-2':'12월 8일 1라운드 · 2번 코트','P34':'12월 22일 3·4위전 · 1번 코트','F':'12월 22일 결승 · 2번 코트'};
 const MPOS={'R1-1':['1팀','2팀'],'R1-2':['3팀','4팀']};
 
 function toast(t,err){const m=$('#msg');m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=false;clearTimeout(m._t);m._t=setTimeout(()=>m.hidden=true,err?6000:2500)}
@@ -187,18 +187,18 @@ const ruleText=R=>`조마다 출전 <b>${ST_MIN}~${R['출전인원']}명</b> · 
 const MATCH_DAYS=[new Date('2026-12-08T11:00:00+09:00'),new Date('2026-12-22T11:00:00+09:00')];
 function dday(){const now=new Date(),n=MATCH_DAYS.find(d=>d.getTime()+3*3600e3>now.getTime());if(!n)return '';const k=Math.ceil((new Date(n.toDateString())-new Date(now.toDateString()))/864e5);return k<=0?'오늘 경기':'D-'+k}
 let gsec='schedule';
-const TL=(g1,g2)=>[['0~5분','준비','출석 · 준비운동(손목·손가락) · 조·로테이션 순서 확인'],['5~20분',g1,'전반 7분 → 코트 체인지 1분 → 후반 7분'],['20~25분','교대·정비','점수 합산·발표 · 다음 경기 반 입장'],['25~40분',g2,'전반 7분 → 코트 체인지 1분 → 후반 7분'],['40~45분','마무리','결과 발표 · 공·조끼 정리']];
+const TL=()=>[['0~5분','준비','출석 · 준비운동(손목·손가락) · 조·로테이션 순서 확인'],['5~20분','A조 경기','두 코트 동시 · 전반 7분 → 코트 체인지 1분 → 후반 7분'],['20~25분','교대·정비','A조 점수 기록 · A·B 겸임 학생 휴식·물 마시기 · B조 입장'],['25~40분','B조 경기','두 코트 동시 · 전반 7분 → 코트 체인지 1분 → 후반 7분'],['40~45분','마무리','A조+B조 합산 결과 발표 · 공·조끼 정리']];
 function guideSections(r,pub){return [
  ['schedule','일정',`<div class="flex" style="justify-content:space-between"><h3 style="margin:0">대회 일정</h3>${dday()?`<span class="dday">${dday()}</span>`:''}</div>
   <p class="muted" style="margin:4px 0 10px">체육관 · 배드민턴 코트 2면 · 2학년 3교시(11:00~11:45), 3학년 4교시 · 한 교시 45분</p>
-  <div class="sched"><div class="it"><div class="d">12월 8일<small>1라운드</small></div><ul><li>1경기: 1팀 vs 2팀</li><li>2경기: 3팀 vs 4팀</li><li>이긴 팀 → 결승, 진 팀 → 3·4위전</li></ul></div>
-  <div class="it"><div class="d">12월 22일<small>순위 결정</small></div><ul><li>1경기: 3·4위전 (8일 패배 반)</li><li>2경기: 결승 (8일 승리 반)</li></ul></div></div>
+  <div class="sched"><div class="it"><div class="d">12월 8일<small>1라운드</small></div><ul><li>1번 코트: 1팀 vs 2팀</li><li>2번 코트: 3팀 vs 4팀</li><li><b>A조 경기 먼저 → B조 경기</b></li><li>이긴 팀 → 결승, 진 팀 → 3·4위전</li></ul></div>
+  <div class="it"><div class="d">12월 22일<small>순위 결정</small></div><ul><li>1번 코트: 3·4위전 (8일 진 팀)</li><li>2번 코트: 결승 (8일 이긴 팀)</li><li><b>A조 경기 먼저 → B조 경기</b></li></ul></div></div>
   <p class="muted" style="margin:10px 0 0">반별 팀 번호(1~4팀)는 추첨으로 결정 · 대진·결과 탭에서 확인</p>`],
- ['time','시간표',`<h3>한 교시(45분) 진행 순서</h3><p class="muted" style="margin:0 0 8px">12월 8일·22일 동일 · 경기 없는 두 반은 휴식·응원</p>
-  <table><tr><th>시간</th><th>순서</th><th>내용</th></tr>${TL('1경기','2경기').map(x=>`<tr><td style="white-space:nowrap"><b>${x[0]}</b></td><td style="white-space:nowrap">${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</table>
-  <ul><li><b>한 경기 15분</b>: 전반 7분 + 코트 체인지 1분 + 후반 7분</li><li>코트 체인지: 같은 코트에서 <b>네트 반대편으로 자리 교체</b></li><li>A조 1번 코트, B조 2번 코트 <b>동시 경기</b></li></ul>`],
- ['play','경기 방식',`<h3>경기 방식</h3><div class="court"><div><b>1번 코트</b>A조 vs A조<div class="net"></div>6 : 6 <small>또는</small> 7 : 7</div><div><b>2번 코트</b>B조 vs B조<div class="net"></div>6 : 6 <small>또는</small> 7 : 7</div></div>
-  <ul><li>반별 A조·B조 편성, A조끼리·B조끼리 동시 경기</li><li>경기 인원 <b>6:6 또는 7:7</b>: 두 조 중 적은 쪽 인원에 맞춤 · 담당 강사 선생님이 현장 결정</li><li>서브권 획득 시 <b>시계 방향 한 칸</b> 로테이션 · 예비 선수는 서브 차례에 한 명씩 교대 입장</li><li>쉬는 반: 휴식·응원 구역에서 응원, 반별 1명 점수 기록 보조</li></ul>`],
+ ['time','시간표',`<h3>한 교시(45분) 진행 순서</h3><p class="muted" style="margin:0 0 8px">12월 8일·22일 동일 · A조 경기 중 B조, B조 경기 중 A조는 응원</p>
+  <table><tr><th>시간</th><th>순서</th><th>내용</th></tr>${TL().map(x=>`<tr><td style="white-space:nowrap"><b>${x[0]}</b></td><td style="white-space:nowrap">${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</table>
+  <ul><li><b>한 경기 15분</b>: 전반 7분 + 코트 체인지 1분 + 후반 7분</li><li>코트 체인지: 같은 코트에서 <b>네트 반대편으로 자리 교체</b></li><li><b>A조 경기 먼저</b>(두 코트 동시) → <b>B조 경기</b>(두 코트 동시)</li><li>A·B 겸임 학생은 A조·B조 경기 모두 출전</li></ul>`],
+ ['play','경기 방식',`<h3>경기 방식</h3><div class="court"><div><b>1번 코트</b>1팀 vs 2팀<div class="net"></div>6 : 6 <small>또는</small> 7 : 7</div><div><b>2번 코트</b>3팀 vs 4팀<div class="net"></div>6 : 6 <small>또는</small> 7 : 7</div></div>
+  <ul><li>반별 A조·B조 편성 · <b>A조 경기(15분) → B조 경기(15분)</b>, 같은 상대와 경기</li><li>경기 인원 <b>6:6 또는 7:7</b>: 두 조 중 적은 쪽 인원에 맞춤 · 담당 강사 선생님이 현장 결정</li><li>서브권 획득 시 <b>시계 방향 한 칸</b> 로테이션 · 예비 선수는 서브 차례에 한 명씩 교대 입장</li><li>쉬는 반: 휴식·응원 구역에서 응원, 반별 1명 점수 기록 보조</li></ul>`],
  ['rule','경기 규칙',`<h3>경기 규칙</h3><ol>
   <li>우리 편 <b>5번 이내</b> 터치 후 넘기기</li>
   <li>넘기기 전 <b>우리 편 2명 이상</b> 터치(서브 리시브 포함)</li>
@@ -208,10 +208,10 @@ function guideSections(r,pub){return [
  ['score','점수·동점',`<h3>점수 규정</h3><ul>
   <li><b>랠리포인트</b>: 서브권과 관계없이 랠리 승리 팀 1점</li>
   <li>상대 득점: 우리 코트 바닥 낙하 · 우리가 친 공의 라인 밖 낙하 · 5회 초과 터치 · 연속 터치 · 네트 터치</li>
-  <li><b>15점 상한</b>: 한 코트에서 15점 선착 시 해당 코트 종료(점수 고정), 다른 코트는 시간까지 진행</li>
+  <li><b>15점 상한</b>: 15점 선착 시 해당 코트 경기 종료(점수 고정)</li>
   <li><b>반 점수 = A조 점수 + B조 점수</b>, 높은 반 승리</li></ul>
   <h3 style="margin-top:14px">동점 규정</h3><ul>
-  <li>후반 종료 시 반 점수 동점: <b>즉시 서든데스</b> · 두 코트 동시 랠리, <b>어느 코트든 먼저 1점 낸 반</b> 승리</li>
+  <li>B조 경기 후 A+B 합산 동점: 그 코트에서 <b>즉시 서든데스</b>, <b>먼저 1점 낸 반</b> 승리</li>
   <li>3·4위전·결승 동일 적용</li></ul>`],
  ['team','조 편성 규정',`<h3>조 편성 규정</h3><ul>
   <li>반 학생 전원 A조·B조 배정, 두 조 인원 차이 1명 이하</li>
@@ -220,10 +220,10 @@ function guideSections(r,pub){return [
   <li>조별 출전 파워스포츠 학생 <b>${esc(r['파워최대'])}명 이하</b> · 파워·셔틀 학생 고르게 편성</li>
   <li>제출 기한: <b>12월 8일 경기 전</b> · 선생님 마감 후 확정</li></ul>
   ${pub?'<p class="muted">기본값 기준 · 학년별 기준은 로그인 후 확인</p>':''}
-  <h3 style="margin-top:14px">기장·부기장 할 일</h3><ol><li>학년 코드 입력 → <b>반별 조 편성</b>에서 1~4반 각각 A조·B조, 출전·예비 선택</li><li>규칙 확인 통과 후 이름 입력, <b>제출</b> · 마감 전까지 재제출 가능</li><li>경기 날 우리 반 조·로테이션 순서 안내</li></ol>`],
+  <h3 style="margin-top:14px">학급별 대표 할 일</h3><ol><li>학년 코드 입력 → <b>반별 조 편성</b>에서 1~4반 각각 A조·B조, 출전·예비 선택</li><li>규칙 확인 통과 후 이름 입력, <b>제출</b> · 마감 전까지 재제출 가능</li><li>경기 날 우리 반 조·로테이션 순서 안내</li></ol>`],
  ['safe','안전',`<h3>안전 수칙</h3><ul>
   <li>네트 잡기·매달리기 금지, 지주 주변 뛰어들기 금지</li>
-  <li>쉬는 반: 휴식·응원 구역에서만 대기</li>
+  <li>경기 없는 조: 휴식·응원 구역에서만 대기</li>
   <li><b>운동화 착용 필수</b></li></ul>`]
 ];}
 function guideHTML(R,pub){
