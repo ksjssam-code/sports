@@ -16,7 +16,7 @@ const HEAD = {
 };
 const RULE_KEYS = ['출전인원', '여학생최소', '남학생최대', '파워최대'];
 const RULE_DEFAULT = { '출전인원': 6, '여학생최소': 1, '남학생최대': 5, '파워최대': 4 };
-const GUEST_G = [3]; // 다른 반 여학생 지원 출전 허용 학년
+const GUEST_G = [3]; // 다른 반 학생 지원 출전 허용 학년
 const ST_MIN = 5; // 조별 최소 출전 인원 (최대는 규칙 [출전인원])
 const MATCHES = ['R1-1', 'R1-2', 'P34', 'F'];
 
@@ -173,7 +173,6 @@ function saveTeam(code, repName, assign, cls, guests) {
       const c = Number(x.c), n = Number(x.n);
       const s = roster.find(r => Number(r['반']) === c && Number(r['번호']) === n);
       if (!s || c === a.c) throw new Error('지원 학생 확인 필요');
-      if (s['성별'] !== '여') throw new Error('지원 출전은 여학생만 가능');
       if (gl.some(y => y.c === c && y.n === n)) return;
       gl.push(Object.assign({ c: c, n: n, s: s, k: 'g' + c + '-' + n }, cleanOne(x)));
     });
