@@ -127,9 +127,11 @@ function bracket(g){
 const ST_MIN=5,abRole=(r,t)=>r==='출전'||r===t+'출전'?'출전':'예비',abLb=r=>r==='A출전'?'A출전·B예비':r==='B출전'?'A예비·B출전':'출전×2';
 const GUEST_G={3:true},kk=s=>s._k||String(s['번호']),rowK=r=>r['원반']?'g'+r['원반']+'-'+r['번호']:String(r['번호']);
 function guestStu(r){const g=Number(r['학년']||D.g),o=D.roster.find(x=>Number(x['학년'])===g&&Number(x['반'])===Number(r['원반'])&&Number(x['번호'])===Number(r['번호']))||r;return Object.assign({},o,{_k:rowK(r),_from:Number(r['원반'])})}
-function loanedOf(g,c){return (D.team||[]).filter(r=>Number(r['학년'])===g&&Number(r['반'])!==c&&Number(r['원반'])===c)}
-function studentsOf(g,c){const lo=loanedOf(g,c).map(r=>Number(r['번호']));
-  return D.roster.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c&&lo.indexOf(Number(r['번호']))<0).map(r=>Object.assign({},r,{_k:String(r['번호'])}))
+const slotsOf=t=>t==='AB'?['A','B']:t==='A'||t==='B'?[t]:[];
+// 같은 학생이 다른 반에서 이미 뛰는 조 (A조끼리·B조끼리는 동시 경기라 한 반에서만)
+function elsewhere(g,c0,n,C){return (D.team||[]).filter(r=>Number(r['학년'])===g&&Number(r['반'])!==C&&r['역할']!=='결시'&&Number(r['번호'])===n&&Number(r['원반']||r['반'])===c0).flatMap(r=>slotsOf(r['조']).map(t=>({t,c:Number(r['반'])})))}
+function studentsOf(g,c){
+  return D.roster.filter(r=>Number(r['학년'])===g&&Number(r['반'])===c).map(r=>Object.assign({},r,{_k:String(r['번호'])}))
    .concat((D.team||[]).filter(r=>Number(r['학년'])===g&&Number(r['반'])===c&&r['원반']).map(guestStu))}
 function validate(students,R){
   const errs=[],A_=s=>assign[kk(s)];
@@ -289,9 +291,11 @@ function myMatches(){
   return `<div class="card next"><div class="flex" style="justify-content:space-between"><h3 style="margin:0">${CAP()?c+'반':'우리 반'} 경기 일정</h3>${dday()?`<span class="dday">${dday()}</span>`:''}</div><ul style="margin:8px 0 0;padding-left:20px">${rows}${next}</ul></div>`;
 }
 function teamView(){
-  const C=curC(),L=curLocked(),R=D.rules[D.g],lo=loanedOf(D.g,C),loN=lo.map(r=>Number(r['번호']));
-  const OWN=D.roster.filter(r=>Number(r['반'])===C&&loN.indexOf(Number(r['번호']))<0).map(r=>Object.assign({},r,{_k:String(r['번호'])})),S=OWN.concat(guests),G=!!GUEST_G[D.g];
+  const C=curC(),L=curLocked(),R=D.rules[D.g];
+  const OWN=D.roster.filter(r=>Number(r['반'])===C).map(r=>Object.assign({},r,{_k:String(r['번호'])})),S=OWN.concat(guests),G=!!GUEST_G[D.g];
+  const elsOf=s=>elsewhere(D.g,s._from||C,Number(s['번호']),C),elsTxt=s=>elsOf(s).map(x=>`${x.c}반 ${x.t}조`).join(', ');
   const saved=(D.team||[]).find(r=>Number(r['반'])===C);const {errs,info}=validate(S,R);
+  S.forEach(s=>{const a=assign[kk(s)];if(!a||a.role==='결시')return;slotsOf(a.team).forEach(t=>{const x=elsOf(s).find(y=>y.t===t);if(x)errs.push(`${s['이름']}: ${x.c}반 ${t}조에서 이미 출전 · ${t}조는 한 반에서만`)})});
   const pick=CAP()?`<div class="card"><div class="flex" style="justify-content:space-between"><b>${D.g}학년 ${esc(D.title)} · 반 선택</b><div class="seg">${[1,2,3,4].map(c=>{const sub=(D.team||[]).some(r=>Number(r['반'])===c),lk=((D.classes||[]).find(x=>x.c===c)||{}).locked;return `<button data-cc="${c}" class="${c===C?'on A':''}">${c}반${lk?' 🔒':sub?' ✓':''}</button>`}).join('')}</div></div><p class="muted" style="margin:6px 0 0">✓ 제출 · 🔒 마감 · 반을 바꾸면 저장하지 않은 편성은 사라짐</p></div>`:'';
   const cmpBox='';
   let h=pick+cmpBox+myMatches()+`<div class="card"><h2>${D.g}학년 ${C}반 조 편성</h2><p class="muted" style="margin:0">${ruleText(R)}</p>
@@ -302,13 +306,12 @@ function teamView(){
   <div class="card"><h3>${C}반 조 명단</h3>${abTable(info,D.g)}</div>
   ${info.both.length||info.absent.length?`<div class="card"><div class="names">★ <b>A·B조 겸임</b>: ${info.both.map(s=>esc(s['이름'])).join(', ')||'-'}</div><div class="names muted"><b>결시</b>: ${info.absent.map(s=>esc(s['이름'])).join(', ')||'-'}</div></div>`:''}
   <div class="card"><h3>반 학생 ${S.length}명 — 조·출전/예비 선택</h3>
-  ${S.map(s=>{const a=assign[kk(s)]||{};return `<div class="row"><span class="muted" style="width:26px">${esc(s['번호'])}</span><span class="nm">${esc(s['이름'])}${s._from?` <span class="badge none">${s._from}반 지원</span>`:''}</span>${tags(s)}
+  ${S.map(s=>{const a=assign[kk(s)]||{};return `<div class="row"><span class="muted" style="width:26px">${esc(s['번호'])}</span><span class="nm">${esc(s['이름'])}${s._from?` <span class="badge none">${s._from}반 지원</span>`:''}${elsTxt(s)?` <span class="badge lock">${elsTxt(s)} 출전</span>`:''}</span>${tags(s)}
    <span class="seg">${[['A','A조'],['B','B조'],['AB','A·B'],['X','결시']].map(([t,l])=>{const on=t==='X'?a.role==='결시':a.team===t&&a.role!=='결시';return `<button data-n="${esc(kk(s))}" data-t="${t}" class="${on?'on '+(t==='B'?'B':t==='X'?'X':'A'):''}" ${L?'disabled':''}>${l}</button>`}).join('')}</span>
    <button class="role ${a.role==='예비'?'res':'on'}" data-r="${esc(kk(s))}" ${!a.team||a.role==='결시'||L?'disabled':''}>${a.role==='결시'?'결시':a.team==='AB'?abLb(a.role):a.team?(a.role==='예비'?'예비':'출전'):'출전/예비'}</button>${s._from&&!L?`<button data-ug="${esc(kk(s))}">빼기</button>`:''}</div>`}).join('')}
-  ${lo.length?`<p class="muted" style="margin:8px 0 0">다른 반 지원 중: ${lo.map(r=>`${esc(r['이름'])} → ${r['반']}반`).join(', ')} · 되돌리려면 그 반에서 빼고 이 반 다시 제출</p>`:''}
   <p class="muted" style="margin:8px 0 0">A·B: 두 조에 모두 소속 · 오른쪽 버튼으로 <b>출전×2 → A출전·B예비 → A예비·B출전</b> 전환 · 결시: 편성에서 제외</p></div>
-  ${G&&!L?`<div class="card"><h3>다른 반 여학생 지원 출전 (${D.g}학년)</h3><p class="muted" style="margin:0 0 8px">여학생이 부족할 때 다른 반 여학생을 우리 반 조에 추가 · 지원 학생은 원래 반 편성에서 빠짐(한 반에서만 출전)</p>
-   ${D.roster.filter(r=>Number(r['반'])!==C&&r['성별']==='여').filter(r=>!guests.some(x=>x._from===Number(r['반'])&&Number(x['번호'])===Number(r['번호']))).map(r=>{const el=(D.team||[]).find(t=>Number(t['원반'])===Number(r['반'])&&Number(t['번호'])===Number(r['번호']));return `<div class="row"><span class="muted" style="width:40px">${r['반']}-${esc(r['번호'])}</span><span class="nm">${esc(r['이름'])}${el?` <span class="badge none">${el['반']}반 지원 중</span>`:''}</span>${tags(r)}<button data-ag="${r['반']}-${esc(r['번호'])}">우리 반으로</button></div>`}).join('')}</div>`:''}
+  ${G&&!L?`<div class="card"><h3>다른 반 여학생 지원 출전 (${D.g}학년)</h3><p class="muted" style="margin:0 0 8px">여학생이 부족할 때 다른 반 여학생을 우리 반 조에 추가 · A조끼리·B조끼리는 동시 경기라 <b>A조는 한 반에서만, B조도 한 반에서만</b> 출전 (예: 자기 반 A조 + 다른 반 B조)</p>
+   ${D.roster.filter(r=>Number(r['반'])!==C&&r['성별']==='여').filter(r=>!guests.some(x=>x._from===Number(r['반'])&&Number(x['번호'])===Number(r['번호']))).map(r=>{const el=elsewhere(D.g,Number(r['반']),Number(r['번호']),C),free=['A','B'].filter(t=>!el.some(x=>x.t===t));return `<div class="row"><span class="muted" style="width:40px">${r['반']}-${esc(r['번호'])}</span><span class="nm">${esc(r['이름'])} <span class="muted" style="font-size:13px">${el.length?el.map(x=>`${x.c}반 ${x.t}조`).join(', '):'미편성'} · 가능: ${free.length?free.map(t=>t+'조').join('·'):'없음'}</span></span>${tags(r)}<button data-ag="${r['반']}-${esc(r['번호'])}" ${free.length?'':'disabled'}>우리 반으로</button></div>`}).join('')}</div>`:''}
   <div class="card">${errs.length?`<ul class="errs">${errs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="okmsg">규칙 확인 완료 · 제출 가능</p>'}
    <div class="flex" style="margin-top:12px"><input id="rep" placeholder="제출자 이름" maxlength="20" value="${esc(load('bv_rep')||'')}" ${L?'disabled':''}><button class="pri" id="sub" ${errs.length||L?'disabled':''}>선생님께 제출</button></div>
    <p class="muted">마감 전까지 수정·재제출 가능</p></div>`;

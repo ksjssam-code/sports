@@ -177,19 +177,23 @@ function saveTeam(code, repName, assign, cls, guests) {
       if (gl.some(y => y.c === c && y.n === n)) return;
       gl.push(Object.assign({ c: c, n: n, s: s, k: 'g' + c + '-' + n }, cleanOne(x)));
     });
-    // 다른 반에 지원 나간 우리 반 학생은 제외
-    const loaned = all.filter(r => Number(r['학년']) === a.g && Number(r['반']) !== a.c && Number(r['원반']) === a.c).map(r => Number(r['번호']));
-    const own = roster.filter(r => Number(r['반']) === a.c && loaned.indexOf(Number(r['번호'])) < 0);
+    const own = roster.filter(r => Number(r['반']) === a.c);
     const byN = {}; (assign || []).forEach(x => byN[Number(x.n)] = x);
     const clean = own.map(s => Object.assign({ k: String(s['번호']) }, byN[Number(s['번호'])] ? cleanOne(byN[Number(s['번호'])]) : { team: '', role: '출전' }))
       .concat(gl.map(x => ({ k: x.k, team: x.team, role: x.role })));
     const students = own.map(s => Object.assign({ _k: String(s['번호']) }, s)).concat(gl.map(x => Object.assign({ _k: x.k }, x.s)));
     const errs = validate_(students, clean, rules_()[a.g]);
+    // A조끼리·B조끼리 동시 경기: 같은 학생은 A조 한 반, B조 한 반에서만
+    const slots = t => t === 'AB' ? ['A', 'B'] : (t === 'A' || t === 'B') ? [t] : [];
+    students.forEach(s => {
+      const x = clean.find(y => y.k === s._k); if (!x || x.role === '결시') return;
+      const c0 = s._k.charAt(0) === 'g' ? Number(s['반']) : a.c, n = Number(s['번호']);
+      const other = all.filter(r => Number(r['학년']) === a.g && Number(r['반']) !== a.c && r['역할'] !== '결시' && Number(r['번호']) === n && Number(r['원반'] || r['반']) === c0);
+      slots(x.team).forEach(t => { const o = other.find(r => slots(r['조']).indexOf(t) >= 0); if (o) errs.push(s['이름'] + ': ' + o['반'] + '반 ' + t + '조에서 이미 출전 · ' + t + '조는 한 반에서만'); });
+    });
     if (errs.length) throw new Error(errs.join('\n'));
     const by = {}; clean.forEach(x => by[x.k] = x); const t = now_();
-    // 이 반 기존 편성 삭제 + 지원 학생은 원래 반·다른 반 편성에서 삭제(한 반에서만 출전)
-    const keep = all.filter(r => !(Number(r['학년']) === a.g && Number(r['반']) === a.c))
-      .filter(r => !(Number(r['학년']) === a.g && gl.some(x => Number(r['번호']) === x.n && (r['원반'] ? Number(r['원반']) === x.c : Number(r['반']) === x.c))));
+    const keep = all.filter(r => !(Number(r['학년']) === a.g && Number(r['반']) === a.c));
     own.forEach(s => keep.push(Object.assign({}, s, { '조': by[String(s['번호'])].team, '역할': by[String(s['번호'])].role, '대표': repName, '제출시각': t, '원반': '' })));
     gl.forEach(x => keep.push(Object.assign({}, x.s, { '반': a.c, '조': x.team, '역할': x.role, '대표': repName, '제출시각': t, '원반': x.c })));
     keep.sort((x, y) => x['학년'] - y['학년'] || x['반'] - y['반'] || String(x['조']).localeCompare(y['조']) || x['번호'] - y['번호']);
